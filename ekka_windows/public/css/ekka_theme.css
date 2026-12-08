@@ -733,4 +733,24 @@ img[src*="frappe-framework-logo"] {
 body[data-route^="List/Lead/"] .list-row-head .level-left > .list-row-col:nth-child(3),
 body[data-route^="List/Lead/"] .list-row .level-left > .list-row-col:nth-child(3),
 body[data-route^="List/Opportunity/"] .list-row-head .level-left > .list-row-col:nth-child(3),
-body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-child(3) { display: none; }
+body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-child(3),
+body[data-route^="List/Project/"] .list-row-head .level-left > .list-row-col:nth-child(3),
+body[data-route^="List/Project/"] .list-row .level-left > .list-row-col:nth-child(3) { display: none; }
+
+/* Projects: tabs above the lists, projects of an opportunity, tasks by task list */
+.ekka-proj-tabs { display: flex; gap: 22px; padding: 6px 15px 0; border-bottom: 1px solid var(--border-color); margin-bottom: 6px; }
+.ekka-proj-tabs a { padding: 8px 0; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; text-decoration: none; }
+.ekka-proj-tabs a.ekka-on { color: var(--primary); border-bottom-color: var(--primary); }
+.ekka-proj-box { margin: 18px 0 8px; padding: 0 15px; }
+.ekka-proj-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ekka-proj-title { font-weight: 600; font-size: 14px; }
+.ekka-proj-count { color: var(--text-muted); font-size: 12px; }
+.ekka-proj-actions { margin-left: auto; }
+.ekka-task-list { margin-bottom: 10px; }
+.ekka-task-list-head { font-weight: 600; padding: 7px 4px; cursor: pointer; user-select: none; }
+.ekka-task-list-count { color: var(--text-muted); font-weight: 400; }
+.ekka-task-add-in { margin-left: 14px; font-weight: 400; font-size: 12px; }
+.ekka-task-list.ekka-closed .ekka-rep-table { display: none; }
+.ekka-task-list.ekka-closed .ekka-task-caret { display: inline-block; transform: rotate(-90deg); }
+.ekka-task-status { border: 0; border-radius: 12px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; }
+.ekka-task-status option { background: #fff; color: #1f272e; }
