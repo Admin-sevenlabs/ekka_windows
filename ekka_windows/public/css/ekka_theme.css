@@ -733,9 +733,7 @@ img[src*="frappe-framework-logo"] {
 body[data-route^="List/Lead/"] .list-row-head .level-left > .list-row-col:nth-child(3),
 body[data-route^="List/Lead/"] .list-row .level-left > .list-row-col:nth-child(3),
 body[data-route^="List/Opportunity/"] .list-row-head .level-left > .list-row-col:nth-child(3),
-body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-child(3),
-body[data-route^="List/Project/"] .list-row-head .level-left > .list-row-col:nth-child(3),
-body[data-route^="List/Project/"] .list-row .level-left > .list-row-col:nth-child(3) { display: none; }
+body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-child(3) { display: none; }
 
 /* Projects: tabs above the lists, projects of an opportunity, tasks by task list */
 .ekka-proj-tabs { display: flex; gap: 22px; padding: 6px 15px 0; border-bottom: 1px solid var(--border-color); margin-bottom: 6px; }
