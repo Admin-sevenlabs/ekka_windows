@@ -23,10 +23,14 @@ EMPTY_LABEL = "None"
 
 _STAGE_ORDER = {stage: index for index, (stage, _p, _c, _colour) in enumerate(PIPELINE)}
 _STAGE_COLOUR = {stage: colour for stage, _p, _c, colour in PIPELINE}
+# open stages that are kept on older records but are no longer part of the pipeline
+EXTRA_OPEN_STAGES = ["Unorganised Leads"]
 _STAGES_BY_CATEGORY = {
-	"Won": [stage for stage, _p, category, _colour in PIPELINE if category == "Won"],
-	"Lost": [stage for stage, _p, category, _colour in PIPELINE if category == "Lost"],
+	"Open": [stage for stage, _p, category, _colour in PIPELINE if category == "Open"] + EXTRA_OPEN_STAGES,
+	"Closed Won": [stage for stage, _p, category, _colour in PIPELINE if category == "Won"],
+	"Closed Lost": [stage for stage, _p, category, _colour in PIPELINE if category == "Lost"],
 }
+DEFAULT_PIPELINE = "Standard (Standard)"
 
 
 class NotAvailable(Exception):
@@ -34,9 +38,13 @@ class NotAvailable(Exception):
 
 
 def _owner(link_field, text_field):
-	# the user's full name; records still waiting for an owner show the earlier owner's name
+	# the user's full name; records still waiting for an owner (held by Administrator)
+	# show the earlier owner's name
 	return (
-		"COALESCE(NULLIF((SELECT u.full_name FROM `tabUser` u WHERE u.name = t.{0}), ''), NULLIF(t.{1}, ''))"
+		"COALESCE("
+		"NULLIF((SELECT u.full_name FROM `tabUser` u WHERE u.name = t.{0} AND u.name != 'Administrator'), ''), "
+		"NULLIF(t.{1}, ''), "
+		"NULLIF((SELECT u.full_name FROM `tabUser` u WHERE u.name = t.{0}), ''))"
 	).format(link_field, text_field)
 
 
@@ -58,6 +66,8 @@ MODULES = {
 			"Company_List": {"sql": "t.custom_business_unit"},
 			"Owner": {"sql": _owner("lead_owner", "custom_zoho_owner")},
 			"Converted__s": {"sql": "t.custom_converted", "kind": "check"},
+			# no campaigns are in use, so every lead falls under "None"
+			"Campaigns__r.Campaign_Name": {"sql": "NULL"},
 		},
 	},
 	"Deals": {
@@ -71,7 +81,7 @@ MODULES = {
 			"Owner": {"sql": _owner("opportunity_owner", "custom_zoho_owner")},
 			"Lead_Source": {"sql": "t.utm_source"},
 			"Company_Lists": {"sql": "t.custom_business_unit"},
-			"Pipeline": {"sql": None, "kind": "always"},
+			"Pipeline": {"sql": "COALESCE(NULLIF(t.custom_pipeline, ''), '" + DEFAULT_PIPELINE + "')"},
 		},
 	},
 	"Accounts": {
@@ -244,8 +254,6 @@ class Query:
 
 		info = self.field(name)
 		kind = info.get("kind")
-		if kind == "always":
-			return None
 		sql = info["sql"]
 
 		if kind == "check":
@@ -256,10 +264,9 @@ class Query:
 		if isinstance(value, str) and value.startswith("${CATEGORY."):
 			category = value[len("${CATEGORY.") : -1]
 			negate = comparator == "not_equal"
-			if category == "Open":
-				closed = _STAGES_BY_CATEGORY["Won"] + _STAGES_BY_CATEGORY["Lost"]
-				return "{0} {1} {2}".format(sql, "IN" if negate else "NOT IN", self.in_list(closed))
-			stages = _STAGES_BY_CATEGORY["Won" if category == "Closed Won" else "Lost"]
+			stages = _STAGES_BY_CATEGORY.get(category)
+			if stages is None:
+				raise NotAvailable("stage category " + category)
 			return "{0} {1} {2}".format(sql, "NOT IN" if negate else "IN", self.in_list(stages))
 
 		if isinstance(value, str) and value.startswith("${AGEINDAYS}"):
@@ -323,9 +330,6 @@ def _sort_groups(groups, dimension, by_value):
 def _run_component(component, now):
 	"""Return {"total": [...], "groups": [...], "measures": [...]} for one tile."""
 	query = Query(component.get("module"), now)
-	if any("Campaign" in relation for relation in component.get("joins") or []):
-		raise NotAvailable("campaigns")
-
 	wheres = []
 	selects = []
 	dimensions = []

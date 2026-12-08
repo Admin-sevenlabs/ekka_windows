@@ -662,3 +662,22 @@ img[src*="frappe-framework-logo"] {
 	text-align: right;
 	font-size: 13px;
 }
+
+/* Ekka logo in the menu header (where the app shows a letter instead of an image) */
+.sidebar-header .header-logo {
+	background: #fff url(/assets/ekka_windows/images/ekka-logo.png) center / contain no-repeat !important;
+	border-radius: 6px;
+}
+.sidebar-header .header-logo > * {
+	visibility: hidden;
+}
+
+/* charts with many columns shrink to fit before they scroll */
+.ekka-columns {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.ekka-column {
+	flex: 1 1 0;
+	min-width: 30px;
+}
