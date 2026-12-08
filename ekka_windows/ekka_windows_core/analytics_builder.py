@@ -49,6 +49,19 @@ OPERATORS = {
 	"period": "in",
 }
 CHART_TYPES = ["column", "bar", "pie", "donut", "funnel"]
+# the column that names a record, where the form's own title is not the one people know
+TITLE_FIELDS = {"Lead": "lead_name"}
+
+
+def _title(doctype):
+	"""(column, label) of the field that names a record."""
+	meta = frappe.get_meta(doctype)
+	columns = frappe.db.get_table_columns(doctype)
+	name = TITLE_FIELDS.get(doctype) or meta.get_title_field()
+	if name not in columns:
+		return "name", "Name"
+	field = meta.get_field(name)
+	return name, (field.label if field and field.label else "Name")
 
 
 # ---------------------------------------------------------------- modules and fields
@@ -69,10 +82,7 @@ def _fields(doctype):
 	columns = set(frappe.db.get_table_columns(doctype))
 	fields = {}
 
-	title = meta.get_title_field() if meta.get_title_field() in columns else "name"
-	title_label = "Name"
-	if title != "name" and meta.get_field(title):
-		title_label = meta.get_field(title).label or "Name"
+	title, title_label = _title(doctype)
 	fields["__title"] = {"label": title_label, "type": "text", "sql": "t.`{0}`".format(title), "link": True}
 
 	for df in meta.fields:
@@ -258,10 +268,7 @@ def _record_list(doctype, title_sql, created_sql, wheres, params, extra, start, 
 		),
 		tuple(params),
 	)
-	meta = frappe.get_meta(doctype)
-	title_label = "Name"
-	if meta.get_title_field() != "name" and meta.get_field(meta.get_title_field()):
-		title_label = meta.get_field(meta.get_title_field()).label or "Name"
+	title_label = _title(doctype)[1]
 	rows = []
 	for row in data:
 		values = [row[1] if row[1] not in (None, "") else row[0]]
@@ -417,6 +424,8 @@ def _run_custom_report(definition, limit=MAX_REPORT_ROWS):
 		if fields[group].get("stage"):
 			order.append("FIELD({0}, {1})".format(fields[group]["sql"], ", ".join(["%s"] * len(core.PIPELINE))))
 			order_params = [stage for stage, _p, _c, _colour in core.PIPELINE]
+			# stages outside the pipeline come first, each kept together
+			order.append(fields[group]["sql"])
 		else:
 			order.append("{0} IS NULL, {0}".format(fields[group]["sql"]))
 	if definition.get("sort"):
@@ -802,9 +811,7 @@ def _drill_fixed(dashboard, index, sub, path, start, size, now):
 		seen.add(sql)
 		columns.append((label, sql, {"stage": "text", "check": "check"}.get(kind, kind)))
 
-	meta = frappe.get_meta(doctype)
-	title = meta.get_title_field()
-	title_sql = "t.`{0}`".format(title if title in frappe.db.get_table_columns(doctype) else "name")
+	title_sql = "t.`{0}`".format(_title(doctype)[0])
 	result = _record_list(doctype, title_sql, created["sql"], wheres, query.params, columns, start, size)
 	result.update({"title": component["name"], "criteria": criteria})
 	return result
