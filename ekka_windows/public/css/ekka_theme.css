@@ -681,3 +681,27 @@ img[src*="frappe-framework-logo"] {
 	flex: 1 1 0;
 	min-width: 30px;
 }
+
+/* Analytics: records behind a figure, and the create / edit dialogs */
+.ekka-an-grid [data-ekka-path] { cursor: pointer; }
+.ekka-an-grid .ekka-kpi-value[data-ekka-path]:hover,
+.ekka-an-grid td[data-ekka-path]:hover,
+.ekka-an-grid tr[data-ekka-path]:hover td,
+.ekka-an-grid .ekka-legend-item[data-ekka-path]:hover { text-decoration: underline; }
+.ekka-an-grid div[data-ekka-path]:hover,
+.ekka-an-grid circle[data-ekka-path]:hover { opacity: 0.8; }
+.ekka-an-blank { grid-column: 1 / -1; }
+.ekka-tile-menu { float: right; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; visibility: hidden; }
+.ekka-tile:hover .ekka-tile-menu { visibility: visible; }
+.ekka-drill-by { margin-bottom: 10px; font-size: 13px; }
+.ekka-crit { display: inline-block; margin: 4px 18px 0 0; }
+.ekka-crit-op { color: #2aa198; font-size: 11px; font-weight: 600; }
+.ekka-drill .ekka-rep-table { max-height: 60vh; overflow: auto; }
+.ekka-drill-pager { margin-left: auto; margin-right: 8px; }
+.ekka-filter-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.ekka-filter-row select, .ekka-filter-row input { width: auto; min-width: 150px; }
+.ekka-filter-row .ekka-f-value { flex: 1; }
+.ekka-filter-row .ekka-f-value > * { width: 100%; }
+.ekka-filter-del { font-size: 18px; color: var(--text-muted, #8d99a6); text-decoration: none; }
+.ekka-col-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 14px; max-height: 220px; overflow: auto; }
+.ekka-col-pick label { font-weight: 400; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

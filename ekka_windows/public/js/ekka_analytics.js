@@ -29,6 +29,10 @@ frappe.provide("ekka_windows");
 		if (measure && measure.currency) return compact ? short_money(value) : money(value);
 		return number(value);
 	};
+	// marks a figure as clickable: the records behind it open on a click
+	const dd = function (path, sub) {
+		return ' data-ekka-path="' + esc(JSON.stringify(path || [])) + '"' + (sub === undefined ? "" : ' data-ekka-sub="' + sub + '"');
+	};
 	const colour_at = function (index, group) {
 		return (group && group.colour) || PALETTE[index % PALETTE.length];
 	};
@@ -52,18 +56,18 @@ frappe.provide("ekka_windows");
 	const kpi_tile = function (c) {
 		const m = c.measures || [];
 		if (!c.groups.length || c.dimensions[0] !== "bucket") {
-			return '<div class="ekka-kpi-value">' + show(c.total[0], m[0]) + "</div>";
+			return '<div class="ekka-kpi-value"' + dd([]) + ">" + show(c.total[0], m[0]) + "</div>";
 		}
 		const by_key = {};
 		c.groups.forEach(function (g) { by_key[g.key] = g.values; });
 		const now = by_key[0] || [];
 		const before = by_key[1];
 		let html =
-			'<div class="ekka-kpi-value">' + show(now[0] || 0, m[0], c.viz === "growth_index" && m[0] && m[0].currency && m.length > 1);
+			'<div class="ekka-kpi-value"' + dd([0]) + ">" + show(now[0] || 0, m[0], c.viz === "growth_index" && m[0] && m[0].currency && m.length > 1);
 		if (m.length > 1) html += ' <span class="ekka-kpi-count">' + show(now[1] || 0, m[1]) + "</span>";
 		html += " " + change_html(now[0], before && before[0], c.objective) + "</div>";
 		if (c.compare_label) {
-			html += '<div class="ekka-kpi-compare">' + esc(c.compare_label) + ": " + show(before ? before[0] : 0, m[0]);
+			html += '<div class="ekka-kpi-compare"' + dd([1]) + ">" + esc(c.compare_label) + ": " + show(before ? before[0] : 0, m[0]);
 			if (m.length > 1) html += ' <span class="ekka-kpi-count">' + show(before ? before[1] : 0, m[1]) + "</span>";
 			html += "</div>";
 		}
@@ -78,8 +82,10 @@ frappe.provide("ekka_windows");
 		if (c.dimensions[0] === "bucket") {
 			const names = [];
 			const table = {};
+			const keys = {};
 			c.groups.forEach(function (bucket) {
 				(bucket.children || []).forEach(function (child) {
+					keys[child.label] = child.key;
 					if (!table[child.label]) { table[child.label] = {}; names.push(child.label); }
 					table[child.label][bucket.key] = child.values[0];
 				});
@@ -90,8 +96,8 @@ frappe.provide("ekka_windows");
 			head = "<tr><th></th><th>" + esc(labels[0] || "This Year") + "</th><th>" + esc(labels[1] || "Last Year") + "</th></tr>";
 			rows = names.map(function (name, i) {
 				return (
-					"<tr><td>" + (i + 1) + ". " + esc(name) + "</td><td>" + show(table[name][0] || 0, m) +
-					"</td><td>" + show(table[name][1] || 0, m) + "</td></tr>"
+					"<tr><td>" + (i + 1) + ". " + esc(name) + "</td><td" + dd([0, keys[name]]) + ">" + show(table[name][0] || 0, m) +
+					"</td><td" + dd([1, keys[name]]) + ">" + show(table[name][1] || 0, m) + "</td></tr>"
 				);
 			});
 		} else {
@@ -99,7 +105,7 @@ frappe.provide("ekka_windows");
 			rows = c.groups.map(function (g, i) {
 				const width = c.viz === "scorecard_bar" ? Math.round(((g.values[0] || 0) / top) * 100) : 0;
 				return (
-					'<tr><td class="ekka-score-name"><span class="ekka-score-bar" style="width:' + width + '%"></span><span>' +
+					"<tr" + dd([g.key]) + '><td class="ekka-score-name"><span class="ekka-score-bar" style="width:' + width + '%"></span><span>' +
 					(i + 1) + ". " + esc(g.label) + "</span></td><td>" + show(g.values[0], m) + "</td></tr>"
 				);
 			});
@@ -116,7 +122,7 @@ frappe.provide("ekka_windows");
 		if (c.viz === "bar") {
 			const scale = top * 1.2;
 			return (
-				'<div class="ekka-target-bar"><div class="ekka-target-track"><div class="ekka-target-fill" style="width:' +
+				'<div class="ekka-target-bar"' + dd([]) + '><div class="ekka-target-track"><div class="ekka-target-fill" style="width:' +
 				(value / scale) * 100 + '%">' + show(value, m) + '</div><div class="ekka-target-mark" style="left:' +
 				(target / scale) * 100 + '%"></div></div><div class="ekka-target-note">Target : ' + show(target, m) +
 				" &middot; " + esc(state) + '</div><div class="ekka-axis-title">' + esc(m ? m.label : "") + "</div></div>"
@@ -127,7 +133,7 @@ frappe.provide("ekka_windows");
 			return (100 + radius * Math.cos(angle(v))).toFixed(1) + "," + (100 - radius * Math.sin(angle(v))).toFixed(1);
 		};
 		return (
-			'<div class="ekka-gauge"><svg viewBox="0 0 200 120">' +
+			'<div class="ekka-gauge"' + dd([]) + '><svg viewBox="0 0 200 120">' +
 			'<path d="M 20,100 A 80,80 0 0 1 180,100" fill="none" stroke="#f6c492" stroke-width="26"/>' +
 			'<line x1="' + point(target, 64).split(",")[0] + '" y1="' + point(target, 64).split(",")[1] + '" x2="' +
 			point(target, 96).split(",")[0] + '" y2="' + point(target, 96).split(",")[1] + '" stroke="#1f272e" stroke-width="1.5"/>' +
@@ -153,11 +159,11 @@ frappe.provide("ekka_windows");
 		let html = '<div class="ekka-tile-scroll"><table class="ekka-compare"><tr><th></th>';
 		months.forEach(function (key) { html += "<th>" + esc(labels[key]) + "</th>"; });
 		html += "</tr>";
-		subs.forEach(function (s) {
+		subs.forEach(function (s, sub_index) {
 			const by = {};
 			(s.groups || []).forEach(function (g) { by[g.key] = g.values[0]; });
 			html += "<tr><td>" + esc(s.name) + "</td>";
-			months.forEach(function (key) { html += "<td>" + show(by[key] || 0, (s.measures || [])[0]) + "</td>"; });
+			months.forEach(function (key) { html += "<td" + dd([key], sub_index) + ">" + show(by[key] || 0, (s.measures || [])[0]) + "</td>"; });
 			html += "</tr>";
 		});
 		return html + "</table></div>";
@@ -170,7 +176,7 @@ frappe.provide("ekka_windows");
 			rows.map(function (r, i) {
 				const colour = r.colour || PALETTE[i % PALETTE.length];
 				return (
-					'<div class="ekka-funnel-row"><div class="ekka-funnel-bar" style="width:' +
+					'<div class="ekka-funnel-row"' + (r.attr || "") + '><div class="ekka-funnel-bar" style="width:' +
 					Math.max(((r.value || 0) / top) * 100, 3) + "%;background:" + colour + ";color:" + text_on(colour) + '">' +
 					esc(r.text) + '</div><div class="ekka-funnel-label">' + esc(r.label) + "</div></div>"
 				);
@@ -181,8 +187,8 @@ frappe.provide("ekka_windows");
 
 	const funnel_tile = function (c) {
 		return funnel_rows(
-			(c.sub || []).map(function (s) {
-				return { label: s.name, value: s.total[0] || 0, text: show(s.total[0] || 0, (s.measures || [])[0]) };
+			(c.sub || []).map(function (s, sub_index) {
+				return { label: s.name, value: s.total[0] || 0, text: show(s.total[0] || 0, (s.measures || [])[0]), attr: dd([], sub_index) };
 			})
 		);
 	};
@@ -203,10 +209,10 @@ frappe.provide("ekka_windows");
 			arcs +=
 				'<circle r="' + radius + '" cx="50" cy="50" fill="none" stroke="' + colour + '" stroke-width="' + stroke +
 				'" stroke-dasharray="' + (part * around).toFixed(3) + " " + around.toFixed(3) + '" stroke-dashoffset="' +
-				(-offset * around).toFixed(3) + '"><title>' + esc(g.label) + ": " + esc(show(g.values[0], m)) + "</title></circle>";
+				(-offset * around).toFixed(3) + '"' + dd([g.key]) + "><title>" + esc(g.label) + ": " + esc(show(g.values[0], m)) + "</title></circle>";
 			offset += part;
 			legend +=
-				'<div class="ekka-legend-item"><span class="ekka-dot" style="background:' + colour + '"></span>' +
+				'<div class="ekka-legend-item"' + dd([g.key]) + '><span class="ekka-dot" style="background:' + colour + '"></span>' +
 				esc(g.label) + " <b>" + show(g.values[0], m, true) + "</b> (" + (part * 100).toFixed(2) + " %)</div>";
 		});
 		return (
@@ -228,7 +234,7 @@ frappe.provide("ekka_windows");
 			html += '<div class="ekka-column-stack" style="height:' + (sum / top) * 100 + '%">';
 			col.parts.forEach(function (p) {
 				html +=
-					'<div style="flex:' + (p.value || 0) + " 0 0;background:" + p.colour + '" title="' +
+					"<div" + (p.path ? dd(p.path) : "") + ' style="flex:' + (p.value || 0) + " 0 0;background:" + p.colour + '" title="' +
 					esc((p.name ? p.name + ": " : "") + show(p.value, measure)) + '"></div>';
 			});
 			html += '</div><div class="ekka-column-label">' + esc(col.label) + "</div></div>";
@@ -260,7 +266,7 @@ frappe.provide("ekka_windows");
 			html += '<div class="ekka-bar-stack" style="width:' + (sum / top) * 100 + '%">';
 			row.parts.forEach(function (p) {
 				html +=
-					'<div style="flex:' + (p.value || 0) + " 0 0;background:" + p.colour + '" title="' +
+					"<div" + (p.path ? dd(p.path) : "") + ' style="flex:' + (p.value || 0) + " 0 0;background:" + p.colour + '" title="' +
 					esc((p.name ? p.name + ": " : "") + show(p.value, measure)) + '"></div>';
 			});
 			html += '</div><span class="ekka-bar-value">' + show(sum, measure, true) + "</span></div></div>";
@@ -287,7 +293,7 @@ frappe.provide("ekka_windows");
 			return {
 				label: g.label,
 				parts: (g.children || []).map(function (child) {
-					return { value: child.values[0], colour: colours[child.key], name: child.label };
+					return { value: child.values[0], colour: colours[child.key], name: child.label, path: [g.key, child.key] };
 				}),
 			};
 		});
@@ -297,7 +303,7 @@ frappe.provide("ekka_windows");
 
 	const single_parts = function (c, one_colour) {
 		return c.groups.map(function (g, i) {
-			return { label: g.label, parts: [{ value: g.values[0], colour: one_colour || colour_at(i, g) }] };
+			return { label: g.label, parts: [{ value: g.values[0], colour: one_colour || colour_at(i, g), path: [g.key] }] };
 		});
 	};
 
@@ -314,7 +320,7 @@ frappe.provide("ekka_windows");
 				);
 			}
 			return (
-				'<div class="ekka-tree-box" style="background:' + item.colour + ";color:" + text_on(item.colour) + '" title="' +
+				'<div class="ekka-tree-box"' + dd(item.path) + ' style="background:' + item.colour + ";color:" + text_on(item.colour) + '" title="' +
 				esc(item.label + ": " + show(item.value, measure)) + '"><span>' + esc(item.label) + "<br>" +
 				show(item.value, measure, true) + "</span></div>"
 			);
@@ -348,8 +354,9 @@ frappe.provide("ekka_windows");
 					label: g.label,
 					value: g.values[0] || 0,
 					colour: colour,
+					path: [g.key],
 					children: (g.children || [])
-						.map(function (child) { return { label: child.label, value: child.values[0] || 0, colour: lighten(colour) }; })
+						.map(function (child) { return { label: child.label, value: child.values[0] || 0, colour: lighten(colour), path: [g.key, child.key] }; })
 						.filter(function (child) { return child.value > 0; })
 						.sort(function (a, b) { return b.value - a.value; }),
 				};
@@ -377,9 +384,9 @@ frappe.provide("ekka_windows");
 			const right = by[1] ? by[1].values[0] || 0 : 0;
 			html +=
 				'<div class="ekka-butterfly-label">' + esc(g.label) + '</div><div class="ekka-butterfly-row">' +
-				'<div class="ekka-butterfly-side ekka-left"><span>' + show(left, m, true) + '</span><div style="width:' +
+				'<div class="ekka-butterfly-side ekka-left"' + dd([g.key, 0]) + "><span>" + show(left, m, true) + '</span><div style="width:' +
 				(left / top) * 100 + '%;background:#f4b942"></div></div>' +
-				'<div class="ekka-butterfly-side"><div style="width:' + (right / top) * 100 +
+				'<div class="ekka-butterfly-side"' + dd([g.key, 1]) + '><div style="width:' + (right / top) * 100 +
 				'%;background:#c765b8"></div><span>' + show(right, m, true) + "</span></div></div>";
 		});
 		html += "</div>" + legend_html([{ label: names[0], colour: "#f4b942" }, { label: names[1], colour: "#c765b8" }]);
@@ -408,7 +415,7 @@ frappe.provide("ekka_windows");
 				return round_chart(c, false);
 			case "funnel":
 				return funnel_rows(c.groups.map(function (g, i) {
-					return { label: g.label, value: g.values[0] || 0, text: show(g.values[0], m), colour: colour_at(i, g) };
+					return { label: g.label, value: g.values[0] || 0, text: show(g.values[0], m), colour: colour_at(i, g), attr: dd([g.key]) };
 				}));
 			case "treemap":
 				return treemap_tile(c);
@@ -442,11 +449,325 @@ frappe.provide("ekka_windows");
 			grid.width !== undefined
 				? "grid-column:" + (grid.x + 1) + " / span " + grid.width + ";grid-row:" + (grid.y + 1) + " / span " + grid.height
 				: "";
+		const ident = c.custom ? ' data-ekka-id="' + esc(c.id) + '"' : ' data-ekka-index="' + c.index + '"';
+		const menu = c.custom
+			? '<span class="ekka-tile-menu"><a href="#" class="ekka-tile-edit">Edit</a> &middot; <a href="#" class="ekka-tile-remove">Remove</a></span>'
+			: "";
 		return (
-			'<div class="ekka-tile' + (small ? " ekka-tile-kpi" : "") + '" style="' + style + '"><div class="ekka-tile-title" title="' +
-			esc(c.name) + '">' + esc(c.name) + '</div><div class="ekka-tile-body">' + tile_body(c) + "</div></div>"
+			'<div class="ekka-tile' + (small ? " ekka-tile-kpi" : "") + '"' + ident + ' style="' + style + '"><div class="ekka-tile-title" title="' +
+			esc(c.name) + '">' + esc(c.name) + menu + '</div><div class="ekka-tile-body">' + tile_body(c) + "</div></div>"
 		);
 	};
+
+	// ------------------------------------------------------------ builder helpers
+
+	const BUILDER = "ekka_windows.ekka_windows_core.analytics_builder.";
+	let builder_options = null;
+	const with_options = function (then) {
+		if (builder_options) return then(builder_options);
+		frappe.call({ method: BUILDER + "get_builder_options" }).then(function (r) {
+			builder_options = r.message;
+			then(builder_options);
+		});
+	};
+	const module_fields = function (options, label) {
+		const found = options.modules.filter(function (m) { return m.label === label; })[0];
+		return found ? found.fields : [];
+	};
+
+	const criteria_html = function (criteria) {
+		return criteria.map(function (line, i) {
+			return (
+				'<span class="ekka-crit">' + (i + 1) + "&nbsp; " + esc(line[0]) + ' <span class="ekka-crit-op">' +
+				esc(String(line[1]).toUpperCase()) + "</span> " + esc(line[2] === null || line[2] === undefined ? "" : line[2]) + "</span>"
+			);
+		}).join("");
+	};
+
+	// rows of "field, comparison, value"
+	const filter_editor = function ($wrap, fields, options, initial) {
+		const by = {};
+		fields.forEach(function (f) { by[f.name] = f; });
+		$wrap.html('<div class="ekka-filter-rows"></div><a href="#" class="ekka-filter-add">+ Criteria filter</a>');
+		const $rows = $wrap.find(".ekka-filter-rows");
+		const ops_for = function (type) {
+			if (type === "date" || type === "datetime") return ["period", "eq", "ge", "le", "empty", "not_empty"];
+			if (type === "currency" || type === "number") return ["eq", "ne", "gt", "lt", "ge", "le", "empty", "not_empty"];
+			if (type === "check") return ["eq"];
+			return ["eq", "ne", "contains", "not_contains", "empty", "not_empty"];
+		};
+		const add = function (rule) {
+			if (!fields.length) return;
+			const $row = $('<div class="ekka-filter-row"></div>').appendTo($rows);
+			const $field = $('<select class="form-control input-sm ekka-f-field"></select>').appendTo($row);
+			fields.forEach(function (f) { $("<option></option>").val(f.name).text(f.label).appendTo($field); });
+			const $op = $('<select class="form-control input-sm ekka-f-op"></select>').appendTo($row);
+			const $value = $('<span class="ekka-f-value"></span>').appendTo($row);
+			$('<a href="#" class="ekka-filter-del">&times;</a>').appendTo($row).on("click", function (e) {
+				e.preventDefault();
+				$row.remove();
+			});
+			const draw_value = function (value) {
+				const f = by[$field.val()];
+				const op = $op.val();
+				$value.empty();
+				if (op === "empty" || op === "not_empty") return;
+				let $input;
+				if (op === "period") {
+					$input = $('<select class="form-control input-sm"></select>');
+					options.periods.forEach(function (p) { $("<option></option>").val(p.key).text(p.label).appendTo($input); });
+				} else if (f.type === "check") {
+					$input = $('<select class="form-control input-sm"><option value="1">Yes</option><option value="0">No</option></select>');
+				} else if (f.options && (op === "eq" || op === "ne")) {
+					$input = $('<select class="form-control input-sm"></select>');
+					f.options.forEach(function (o) { $("<option></option>").val(o).text(o).appendTo($input); });
+				} else {
+					const kind = f.type === "date" || f.type === "datetime" ? "date" : f.type === "currency" || f.type === "number" ? "number" : "text";
+					$input = $('<input class="form-control input-sm">').attr("type", kind);
+				}
+				$input.appendTo($value);
+				if (value !== undefined && value !== null) $input.val(String(value));
+			};
+			const draw_ops = function (op, value) {
+				$op.empty();
+				ops_for(by[$field.val()].type).forEach(function (key) {
+					$("<option></option>").val(key).text(options.operators[key]).appendTo($op);
+				});
+				if (op) $op.val(op);
+				draw_value(value);
+			};
+			$field.on("change", function () { draw_ops(); });
+			$op.on("change", function () { draw_value(); });
+			if (rule && by[rule.field]) $field.val(rule.field);
+			draw_ops(rule && rule.op, rule && rule.value);
+		};
+		$wrap.find(".ekka-filter-add").on("click", function (e) {
+			e.preventDefault();
+			add();
+		});
+		(initial || []).forEach(add);
+		return {
+			get: function () {
+				return $rows.children().map(function () {
+					const $row = $(this);
+					const $input = $row.find(".ekka-f-value").children().first();
+					return { field: $row.find(".ekka-f-field").val(), op: $row.find(".ekka-f-op").val(), value: $input.length ? $input.val() : null };
+				}).get();
+			},
+		};
+	};
+
+	// ------------------------------------------------------------ records behind a figure
+
+	const open_drill = function (args) {
+		const dialog = new frappe.ui.Dialog({ title: "Records", size: "extra-large", fields: [{ fieldtype: "HTML", fieldname: "body" }] });
+		const $body = dialog.fields_dict.body.$wrapper.addClass("ekka-drill");
+		const state = { start: 0 };
+		const fetch = function (start, size) {
+			return frappe.call({ method: BUILDER + "drill", args: Object.assign({}, args, { start: start, size: size }) });
+		};
+		const cell_text = function (value, column) {
+			if (value === null || value === undefined || value === "") return "-";
+			if (column.type === "currency") return value ? money(value) : "-";
+			if (column.type === "number") return number(value);
+			if (column.type === "datetime" || column.type === "date") return frappe.datetime.str_to_user(value);
+			return String(value);
+		};
+		const draw = function (data) {
+			dialog.set_title(data.title || "Records");
+			let html = "";
+			if (data.criteria && data.criteria.length) {
+				html += '<div class="ekka-drill-by"><b>Drilled down by</b><div>' + criteria_html(data.criteria) + "</div></div>";
+			}
+			html += '<div class="ekka-rep-head"><span class="ekka-rep-count">Total Records <b>' + data.total + "</b></span>";
+			html += '<span class="ekka-drill-pager"></span><button class="btn btn-default btn-sm ekka-drill-export">Export</button></div>';
+			html += '<div class="ekka-rep-table"><table><thead><tr>';
+			data.columns.forEach(function (col) {
+				html += '<th class="' + (col.type === "currency" || col.type === "number" ? "ekka-num" : "") + '">' + esc(col.label) + "</th>";
+			});
+			html += "</tr></thead><tbody>";
+			data.rows.forEach(function (row) {
+				html += "<tr>";
+				data.columns.forEach(function (col, index) {
+					const text = esc(cell_text(row.values[index], col));
+					const inner = col.link
+						? '<a target="_blank" href="/desk/' + frappe.router.slug(data.doctype) + "/" + encodeURIComponent(row.name) + '">' + text + "</a>"
+						: text;
+					html += '<td class="' + (col.type === "currency" || col.type === "number" ? "ekka-num" : "") + '">' + inner + "</td>";
+				});
+				html += "</tr>";
+			});
+			if (!data.rows.length) html += '<tr><td colspan="' + Math.max(data.columns.length, 1) + '" class="ekka-tile-empty">No records</td></tr>';
+			html += "</tbody></table></div>";
+			$body.html(html);
+			const $pager = $body.find(".ekka-drill-pager");
+			if (data.total > data.page_size) {
+				$('<button class="btn btn-default btn-xs">&lsaquo;</button>').prop("disabled", data.start === 0).appendTo($pager)
+					.on("click", function () { load(Math.max(data.start - data.page_size, 0)); });
+				$("<span></span>").text(" " + (data.start + 1) + " - " + (data.start + data.rows.length) + " ").appendTo($pager);
+				$('<button class="btn btn-default btn-xs">&rsaquo;</button>').prop("disabled", data.start + data.rows.length >= data.total).appendTo($pager)
+					.on("click", function () { load(data.start + data.page_size); });
+			}
+			$body.find(".ekka-drill-export").on("click", function () {
+				fetch(0, 5000).then(function (r) {
+					const all = r.message;
+					csv_download({ name: all.title || "Records", columns: all.columns }, all.rows);
+				});
+			});
+		};
+		const load = function (start) {
+			state.start = start;
+			fetch(start, 100).then(function (r) { draw(r.message); });
+		};
+		$body.html('<div class="ekka-tile-empty">Loading…</div>');
+		dialog.show();
+		load(0);
+	};
+
+	// ------------------------------------------------------------ add or change a dashboard tile
+
+	const component_builder = function (dashboard, existing, done) {
+		with_options(function (options) {
+			const kinds = { Chart: "chart", KPI: "kpi", "Target Meter": "target" };
+			const kind_label = function (key) {
+				return Object.keys(kinds).filter(function (k) { return kinds[k] === key; })[0] || "Chart";
+			};
+			const chart_labels = { column: "Column chart", bar: "Bar chart", pie: "Pie chart", donut: "Donut chart", funnel: "Funnel chart" };
+			let filters = null;
+			const dialog = new frappe.ui.Dialog({
+				title: existing ? "Edit Component" : "Add Component",
+				size: "large",
+				fields: [
+					{ fieldtype: "Select", fieldname: "kind", label: "Component", options: Object.keys(kinds), default: existing ? kind_label(existing.kind) : "Chart", reqd: 1 },
+					{ fieldtype: "Data", fieldname: "name", label: "Component Name", reqd: 1, default: existing ? existing.name : "" },
+					{ fieldtype: "Select", fieldname: "module", label: "Module", reqd: 1, options: options.modules.map(function (m) { return m.label; }) },
+					{ fieldtype: "Column Break" },
+					{ fieldtype: "Select", fieldname: "measure", label: "Measure", reqd: 1, options: ["Record Count"] },
+					{ fieldtype: "Select", fieldname: "group", label: "Grouping", depends_on: "eval:doc.kind=='Chart'", options: [] },
+					{ fieldtype: "Select", fieldname: "viz", label: "Chart Type", depends_on: "eval:doc.kind=='Chart'",
+						options: options.chart_types.map(function (key) { return { value: key, label: chart_labels[key] || key }; }), default: (existing && existing.viz) || "column" },
+					{ fieldtype: "Float", fieldname: "target", label: "Target", depends_on: "eval:doc.kind=='Target Meter'", default: existing ? existing.target : null },
+					{ fieldtype: "Section Break", label: "Criteria" },
+					{ fieldtype: "HTML", fieldname: "filters" },
+				],
+				primary_action_label: "Save",
+				primary_action: function (values) {
+					const definition = {
+						id: existing ? existing.id : null,
+						name: values.name,
+						kind: kinds[values.kind],
+						module: values.module,
+						fn: values.measure === "count" ? "count" : "sum",
+						field: values.measure === "count" ? null : values.measure,
+						group: values.group,
+						viz: values.viz,
+						target: values.target,
+						filters: filters ? filters.get() : [],
+					};
+					if (definition.kind === "chart" && !definition.group) {
+						frappe.msgprint("Choose a grouping.");
+						return;
+					}
+					frappe.call({ method: BUILDER + "save_component", args: { dashboard: dashboard, definition: JSON.stringify(definition) } }).then(function () {
+						dialog.hide();
+						done();
+					});
+				},
+			});
+			const on_module = function (keep) {
+				const fields = module_fields(options, dialog.get_value("module"));
+				const sums = fields.filter(function (f) { return f.type === "currency" || f.type === "number"; });
+				dialog.set_df_property("measure", "options",
+					[{ value: "count", label: "Record Count" }].concat(sums.map(function (f) { return { value: f.name, label: "Sum of " + f.label }; })));
+				dialog.set_df_property("group", "options", fields.map(function (f) { return { value: f.name, label: f.label }; }));
+				dialog.set_value("measure", keep && keep.fn === "sum" ? keep.field : "count");
+				dialog.set_value("group", keep ? keep.group : "");
+				filters = filter_editor(dialog.fields_dict.filters.$wrapper, fields, options, keep ? keep.filters : []);
+			};
+			dialog.fields_dict.module.df.onchange = function () { on_module(null); };
+			dialog.show();
+			dialog.set_value("module", existing ? existing.module : options.modules[0].label).then(function () { on_module(existing); });
+		});
+	};
+
+	// ------------------------------------------------------------ create or change a report
+
+	const report_builder = function (existing, view_id, done) {
+		with_options(function (options) {
+			let filters = null;
+			const dialog = new frappe.ui.Dialog({
+				title: existing ? "Edit Report" : "Create New Report",
+				size: "large",
+				fields: [
+					{ fieldtype: "Select", fieldname: "module", label: "Primary Module", reqd: 1, options: options.modules.map(function (m) { return m.label; }) },
+					{ fieldtype: "Data", fieldname: "name", label: "Report Name", reqd: 1, default: existing ? existing.name : "" },
+					{ fieldtype: "Column Break" },
+					{ fieldtype: "Data", fieldname: "folder", label: "Folder", default: existing ? existing.folder : "" },
+					{ fieldtype: "Data", fieldname: "description", label: "Description", default: existing ? existing.description : "" },
+					{ fieldtype: "Section Break", label: "Columns" },
+					{ fieldtype: "HTML", fieldname: "columns" },
+					{ fieldtype: "Section Break", label: "Grouping and totals" },
+					{ fieldtype: "Select", fieldname: "group", label: "Group By (summary report)", options: [] },
+					{ fieldtype: "Check", fieldname: "totals", label: "Total the amount and number columns", default: existing ? (existing.totals && existing.totals.length ? 1 : 0) : 1 },
+					{ fieldtype: "Column Break" },
+					{ fieldtype: "Select", fieldname: "sort", label: "Sort By", options: [] },
+					{ fieldtype: "Check", fieldname: "sort_desc", label: "Descending", default: existing ? existing.sort_desc : 0 },
+					{ fieldtype: "Section Break", label: "Filters" },
+					{ fieldtype: "HTML", fieldname: "filters" },
+				],
+				primary_action_label: "Save",
+				primary_action: function (values) {
+					const fields = module_fields(options, values.module);
+					const columns = dialog.fields_dict.columns.$wrapper.find("input:checked").map(function () { return this.value; }).get();
+					const definition = {
+						name: values.name,
+						description: values.description,
+						folder: values.folder,
+						module: values.module,
+						columns: columns,
+						group: values.group || null,
+						totals: values.totals
+							? columns.filter(function (name) {
+								const f = fields.filter(function (x) { return x.name === name; })[0];
+								return f && (f.type === "currency" || f.type === "number");
+							})
+							: [],
+						sort: values.sort || null,
+						sort_desc: values.sort_desc ? 1 : 0,
+						filters: filters ? filters.get() : [],
+					};
+					frappe.call({ method: BUILDER + "save_report", args: { definition: JSON.stringify(definition), view_id: view_id || null } }).then(function (r) {
+						dialog.hide();
+						done(r.message);
+					});
+				},
+			});
+			const on_module = function (keep) {
+				const fields = module_fields(options, dialog.get_value("module"));
+				const chosen = keep ? keep.columns : ["__title"];
+				dialog.fields_dict.columns.$wrapper.html(
+					'<div class="ekka-col-pick">' +
+					fields.map(function (f) {
+						return (
+							'<label><input type="checkbox" value="' + esc(f.name) + '"' + (chosen.indexOf(f.name) >= 0 ? " checked" : "") + "> " + esc(f.label) + "</label>"
+						);
+					}).join("") +
+					"</div>"
+				);
+				const choices = [{ value: "", label: "" }].concat(fields.map(function (f) { return { value: f.name, label: f.label }; }));
+				dialog.set_df_property("group", "options", choices);
+				dialog.set_df_property("sort", "options", choices);
+				dialog.set_value("group", keep && keep.group ? keep.group : "");
+				dialog.set_value("sort", keep && keep.sort ? keep.sort : "");
+				filters = filter_editor(dialog.fields_dict.filters.$wrapper, fields, options, keep ? keep.filters : []);
+			};
+			dialog.fields_dict.module.df.onchange = function () { on_module(null); };
+			dialog.show();
+			dialog.set_value("module", existing ? existing.module : options.modules[0].label).then(function () { on_module(existing); });
+		});
+	};
+
+	// ------------------------------------------------------------ analytics page
 
 	ekka_windows.render_analytics = function (page) {
 		const $main = $(page.main || page.body).empty();
@@ -455,7 +776,11 @@ frappe.provide("ekka_windows");
 		$('<span class="ekka-an-scope">All Users</span>').appendTo($toolbar);
 		const $refreshed = $('<span class="ekka-an-refreshed"></span>').appendTo($toolbar);
 		const $refresh = $('<button class="btn btn-default btn-sm">Refresh</button>').appendTo($toolbar);
+		const $add = $('<button class="btn btn-default btn-sm">Add Component</button>').appendTo($toolbar);
+		const $create = $('<button class="btn btn-primary btn-sm">Create Dashboard</button>').appendTo($toolbar);
+		const $delete = $('<button class="btn btn-default btn-sm">Delete Dashboard</button>').appendTo($toolbar).hide();
 		const $grid = $('<div class="ekka-an-grid"></div>').appendTo($main);
+		let current = { components: [] };
 
 		const load = function () {
 			const name = $select.val();
@@ -463,22 +788,79 @@ frappe.provide("ekka_windows");
 			localStorage.setItem("ekka_dashboard", name);
 			$grid.html('<div class="ekka-tile-empty">Loading…</div>');
 			frappe.call({ method: API + "run_dashboard", args: { name: name } }).then(function (r) {
-				const data = r.message || { components: [] };
-				$grid.html(data.components.map(tile_html).join(""));
-				$refreshed.text("Updated " + frappe.datetime.str_to_user(data.refreshed));
+				current = r.message || { components: [] };
+				$grid.html(
+					current.components.length
+						? current.components.map(tile_html).join("")
+						: '<div class="ekka-tile-empty ekka-an-blank">This dashboard has no components yet. Use Add Component.</div>'
+				);
+				$refreshed.text("Updated " + frappe.datetime.str_to_user(current.refreshed));
+				$delete.toggle(!!current.custom);
 			});
 		};
 
-		frappe.call({ method: API + "get_dashboards" }).then(function (r) {
-			const saved = localStorage.getItem("ekka_dashboard");
-			(r.message || []).forEach(function (d) {
-				$("<option></option>").val(d.name).text(d.name).appendTo($select);
+		const list = function (select_name) {
+			frappe.call({ method: API + "get_dashboards" }).then(function (r) {
+				const wanted = select_name || localStorage.getItem("ekka_dashboard");
+				$select.empty();
+				(r.message || []).forEach(function (d) {
+					$("<option></option>").val(d.name).text(d.name).appendTo($select);
+				});
+				if (wanted && $select.find("option").filter(function () { return this.value === wanted; }).length) $select.val(wanted);
+				load();
 			});
-			if (saved && $select.find("option").filter(function () { return this.value === saved; }).length) $select.val(saved);
-			load();
+		};
+
+		const component_of = function ($tile) {
+			const id = $tile.attr("data-ekka-id");
+			return current.components.filter(function (c) { return c.custom && c.id === id; })[0];
+		};
+
+		$grid.on("click", ".ekka-tile-edit", function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			const c = component_of($(this).closest(".ekka-tile"));
+			if (c) component_builder($select.val(), c.definition, load);
 		});
+		$grid.on("click", ".ekka-tile-remove", function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			const c = component_of($(this).closest(".ekka-tile"));
+			if (!c) return;
+			frappe.confirm("Remove the component " + esc(c.name) + "?", function () {
+				frappe.call({ method: BUILDER + "remove_component", args: { dashboard: $select.val(), component_id: c.id } }).then(load);
+			});
+		});
+		$grid.on("click", "[data-ekka-path]", function (e) {
+			e.stopPropagation();
+			const $tile = $(this).closest(".ekka-tile");
+			const args = { dashboard: $select.val(), path: $(this).attr("data-ekka-path") };
+			if ($tile.attr("data-ekka-id")) args.component_id = $tile.attr("data-ekka-id");
+			else args.index = $tile.attr("data-ekka-index");
+			if ($(this).attr("data-ekka-sub") !== undefined) args.sub = $(this).attr("data-ekka-sub");
+			open_drill(args);
+		});
+
 		$select.on("change", load);
 		$refresh.on("click", load);
+		$add.on("click", function () { component_builder($select.val(), null, load); });
+		$create.on("click", function () {
+			frappe.prompt([{ fieldtype: "Data", fieldname: "title", label: "Dashboard Name", reqd: 1 }], function (values) {
+				frappe.call({ method: BUILDER + "save_dashboard", args: { title: values.title } }).then(function (r) {
+					list(r.message.name);
+				});
+			}, "Create Dashboard", "Save");
+		});
+		$delete.on("click", function () {
+			if (!current.custom) return;
+			frappe.confirm("Delete the dashboard " + esc(current.name) + "?", function () {
+				frappe.call({ method: BUILDER + "delete_view", args: { view_id: current.id } }).then(function () {
+					localStorage.removeItem("ekka_dashboard");
+					list();
+				});
+			});
+		});
+		list();
 	};
 
 	// ------------------------------------------------------------ reports
@@ -489,8 +871,13 @@ frappe.provide("ekka_windows");
 		if (value === null || value === undefined || value === "") return "-";
 		// an amount that was never filled in is stored as zero; show it blank, as a dash
 		if (column.type === "currency") return value ? esc(money(value)) : "-";
-		if (column.type === "datetime") return esc(frappe.datetime.str_to_user(value));
+		if (column.type === "datetime" || column.type === "date") return esc(frappe.datetime.str_to_user(value));
+		if (column.type === "number") return esc(number(value));
 		return esc(value);
+	};
+
+	const amount = function (column, value) {
+		return column.type === "currency" ? money(value) : number(value);
 	};
 
 	const csv_download = function (report, rows) {
@@ -530,6 +917,24 @@ frappe.provide("ekka_windows");
 			const $count = $('<span class="ekka-rep-count"></span>').appendTo($head);
 			const $search = $('<input class="form-control input-sm ekka-rep-search" placeholder="Search in report">').appendTo($head);
 			const $export = $('<button class="btn btn-default btn-sm">Export</button>').appendTo($head);
+			if (report.custom) {
+				$('<button class="btn btn-default btn-sm">Edit</button>').appendTo($head).on("click", function () {
+					report_builder(report.definition, report.id, function (saved) {
+						if (saved.name === report.name) show_report(page, $main, saved.name);
+						else frappe.set_route("ekka-reports", saved.name);
+					});
+				});
+				$('<button class="btn btn-default btn-sm">Delete</button>').appendTo($head).on("click", function () {
+					frappe.confirm("Delete the report " + esc(report.name) + "?", function () {
+						frappe.call({ method: BUILDER + "delete_view", args: { view_id: report.id } }).then(function () {
+							frappe.set_route("ekka-reports");
+						});
+					});
+				});
+			}
+			if (report.filters_text && report.filters_text.length) {
+				$('<div class="ekka-rep-desc"></div>').html(criteria_html(report.filters_text)).appendTo($main);
+			}
 			if (report.description) $('<div class="ekka-rep-desc"></div>').text(report.description).appendTo($main);
 			const $table = $('<div class="ekka-rep-table"></div>').appendTo($main);
 			const $pager = $('<div class="ekka-rep-pager"></div>').appendTo($main);
@@ -563,7 +968,7 @@ frappe.provide("ekka_windows");
 
 				let html = "<table><thead><tr>";
 				report.columns.forEach(function (col) {
-					html += '<th class="' + (col.type === "currency" ? "ekka-num" : "") + '">' + esc(col.label) + "</th>";
+					html += '<th class="' + (col.type === "currency" || col.type === "number" ? "ekka-num" : "") + '">' + esc(col.label) + "</th>";
 				});
 				html += "</tr></thead><tbody>";
 				let last_group = null;
@@ -573,7 +978,7 @@ frappe.provide("ekka_windows");
 						const stat = group_stats[row.group];
 						let extra = "";
 						report.sum_columns.forEach(function (index) {
-							extra += " &middot; Sum of " + esc(report.columns[index].label) + ": <b>" + esc(money(stat.sums[index])) + "</b>";
+							extra += " &middot; Sum of " + esc(report.columns[index].label) + ": <b>" + esc(amount(report.columns[index], stat.sums[index])) + "</b>";
 						});
 						html +=
 							'<tr class="ekka-rep-group"><td colspan="' + report.columns.length + '">' + esc(report.group_label) + ": <b>" +
@@ -585,7 +990,7 @@ frappe.provide("ekka_windows");
 						const inner = col.link
 							? '<a href="/desk/' + frappe.router.slug(report.doctype) + "/" + encodeURIComponent(row.name) + '">' + value + "</a>"
 							: value;
-						html += '<td class="' + (col.type === "currency" ? "ekka-num" : "") + '">' + inner + "</td>";
+						html += '<td class="' + (col.type === "currency" || col.type === "number" ? "ekka-num" : "") + '">' + inner + "</td>";
 					});
 					html += "</tr>";
 				});
@@ -595,7 +1000,7 @@ frappe.provide("ekka_windows");
 					report.columns.forEach(function (col, index) {
 						if (report.sum_columns.indexOf(index) >= 0) {
 							const sum = rows.reduce(function (total, row) { return total + (row.values[index] || 0); }, 0);
-							html += '<td class="ekka-num">' + esc(money(sum)) + "</td>";
+							html += '<td class="ekka-num">' + esc(amount(col, sum)) + "</td>";
 						} else {
 							html += "<td>" + (index === 0 ? "Grand Total" : "") + "</td>";
 						}
@@ -635,6 +1040,9 @@ frappe.provide("ekka_windows");
 			reports.forEach(function (report) { if (report.folder && folders.indexOf(report.folder) < 0) folders.push(report.folder); });
 			folders.sort().forEach(function (folder) { $("<option></option>").val(folder).text(folder).appendTo($folder); });
 			const $search = $('<input class="form-control input-sm ekka-rep-search" placeholder="Search All Reports">').appendTo($head);
+			$('<button class="btn btn-primary btn-sm">Create Report</button>').appendTo($head).on("click", function () {
+				report_builder(null, null, function (saved) { frappe.set_route("ekka-reports", saved.name); });
+			});
 			const $table = $('<div class="ekka-rep-table"></div>').appendTo($main);
 
 			const draw = function () {

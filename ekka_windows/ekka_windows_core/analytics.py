@@ -503,20 +503,30 @@ def _component_result(component, now):
 @frappe.whitelist()
 def get_dashboards():
 	_check_access()
-	return [{"name": d["name"], "components": len(d["components"])} for d in _spec()["dashboards"]]
+	from ekka_windows.ekka_windows_core import analytics_builder
+
+	fixed = [{"name": d["name"], "components": len(d["components"])} for d in _spec()["dashboards"]]
+	return fixed + analytics_builder.custom_dashboards()
 
 
 @frappe.whitelist()
 def run_dashboard(name):
 	_check_access()
+	from ekka_windows.ekka_windows_core import analytics_builder
+
 	now = now_datetime()
+	refreshed = now.strftime("%Y-%m-%d %H:%M:%S")
 	for dashboard in _spec()["dashboards"]:
 		if dashboard["name"] == name:
-			return {
-				"name": name,
-				"refreshed": now.strftime("%Y-%m-%d %H:%M:%S"),
-				"components": [_component_result(component, now) for component in dashboard["components"]],
-			}
+			components = [_component_result(component, now) for component in dashboard["components"]]
+			for index, component in enumerate(components):
+				component["index"] = index
+			added = analytics_builder.custom_components(name, now, dashboard["components"])
+			return {"name": name, "refreshed": refreshed, "components": components + added}
+	added = analytics_builder.custom_components(name, now)
+	if added is not None:
+		view = analytics_builder._view("Dashboard", name)
+		return {"name": name, "refreshed": refreshed, "components": added, "custom": True, "id": view["id"]}
 	frappe.throw(_("Dashboard {0} was not found.").format(name))
 
 
@@ -573,6 +583,8 @@ def _report(name):
 @frappe.whitelist()
 def get_reports():
 	_check_access()
+	from ekka_windows.ekka_windows_core import analytics_builder
+
 	return [
 		{
 			"name": report["name"],
@@ -581,12 +593,18 @@ def get_reports():
 			"type": report["type"],
 		}
 		for report in _spec()["reports"]
-	]
+	] + analytics_builder.custom_reports()
 
 
 @frappe.whitelist()
 def run_report(name):
 	_check_access()
+	from ekka_windows.ekka_windows_core import analytics_builder
+
+	if name not in [report["name"] for report in _spec()["reports"]]:
+		made = analytics_builder.run_custom_report(name)
+		if made:
+			return made
 	report = _report(name)
 	module = REPORT_MODULES[report["module"]]
 	fields = module["fields"]
