@@ -24,17 +24,23 @@ def _user_name():
 
 
 def _expected(amount, probability):
-	if amount in (None, ""):
-		return None
 	return flt(amount) * flt(probability) / 100.0
 
 
 def record_stage(doc, method=None):
-	"""Opportunity saved: add a line for a new stage, or refresh the line of the current one."""
+	"""Opportunity saved: keep the stage history up to date. Never stops the save itself."""
+	try:
+		_record_stage(doc)
+	except Exception:
+		frappe.log_error(title="Opportunity stage history", message=frappe.get_traceback())
+
+
+def _record_stage(doc):
+	"""Add a line for a new stage, or refresh the line of the current one."""
 	stage = doc.get("sales_stage")
 	if not stage:
 		return
-	amount = doc.get("opportunity_amount") or None
+	amount = flt(doc.get("opportunity_amount"))
 	values = {
 		"stage": stage,
 		"amount": amount,
@@ -124,9 +130,9 @@ def import_history(rows):
 		line = frappe.new_doc(HISTORY)
 		line.opportunity = opportunity
 		line.stage = row.get("stage")
-		line.amount = row.get("amount")
+		line.amount = flt(row.get("amount"))
 		line.probability = flt(row.get("probability"))
-		line.expected_revenue = row.get("expected_revenue")
+		line.expected_revenue = flt(row.get("expected_revenue"))
 		line.closing_date = row.get("closing_date") or None
 		line.stage_time = get_datetime(str(row.get("time"))[:19].replace("T", " ")) if row.get("time") else None
 		line.changed_by = row.get("by")
