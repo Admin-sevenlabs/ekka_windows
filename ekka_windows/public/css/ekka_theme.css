@@ -8,6 +8,14 @@
 	--ekka-nav-text: #e8ecf8;
 }
 
+/* Ekka logo in the top-left corner of the app */
+img[src*="frappe-framework-logo"] {
+	content: url(/assets/ekka_windows/images/ekka-logo.png);
+	background: #fff;
+	border-radius: 8px;
+	object-fit: contain;
+}
+
 /* Left menu */
 .body-sidebar-container .body-sidebar {
 	background: var(--ekka-navy) !important;
