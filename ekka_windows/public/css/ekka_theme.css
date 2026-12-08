@@ -728,3 +728,9 @@ img[src*="frappe-framework-logo"] {
 .ekka-stage-history { margin: 18px 0 8px; padding: 0 15px; }
 .ekka-stage-history-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
 .ekka-stage-pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* Lead and Opportunity lists: the built-in Status column is not used (Lead Status / Stage are) */
+body[data-route^="List/Lead/"] .list-row-head .level-left > .list-row-col:nth-child(3),
+body[data-route^="List/Lead/"] .list-row .level-left > .list-row-col:nth-child(3),
+body[data-route^="List/Opportunity/"] .list-row-head .level-left > .list-row-col:nth-child(3),
+body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-child(3) { display: none; }

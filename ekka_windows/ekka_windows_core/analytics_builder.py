@@ -51,6 +51,8 @@ OPERATORS = {
 CHART_TYPES = ["column", "bar", "pie", "donut", "funnel"]
 # the column that names a record, where the form's own title is not the one people know
 TITLE_FIELDS = {"Lead": "lead_name"}
+# built-in fields that are not used: the lead status and the stage carry this meaning
+HIDDEN_FIELDS = {"Lead": ("status",), "Opportunity": ("status",)}
 
 
 def _title(doctype):
@@ -88,6 +90,8 @@ def _fields(doctype):
 	for df in meta.fields:
 		kind = FIELD_TYPES.get(df.fieldtype)
 		if not kind or df.hidden or not df.label or df.fieldname not in columns or df.fieldname == title:
+			continue
+		if df.fieldname in HIDDEN_FIELDS.get(doctype, ()):
 			continue
 		sql = "t.`{0}`".format(df.fieldname)
 		if df.fieldtype == "Link" and df.options == "User":

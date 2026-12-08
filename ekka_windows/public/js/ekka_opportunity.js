@@ -82,7 +82,10 @@ frappe.provide("ekka_windows");
 			move_to(frm, $(this).attr("data-stage"));
 		});
 		const $active = $steps.find(".ekka-active");
-		if ($active.length) $steps[0].scrollLeft = Math.max($active[0].offsetLeft - 120, 0);
+		if ($active.length) {
+			const shift = $active[0].getBoundingClientRect().left - $steps[0].getBoundingClientRect().left;
+			$steps[0].scrollLeft = Math.max($steps[0].scrollLeft + shift - 120, 0);
+		}
 	};
 
 	ekka_windows.stage_history = function (frm) {
@@ -96,7 +99,8 @@ frappe.provide("ekka_windows");
 			const colours = {};
 			pipeline().forEach(function (s) { colours[s.stage] = s.colour; });
 			const money = function (value) {
-				return value === null || value === undefined || value === "" ? "" : esc(format_currency(value, "INR", 2));
+				// an amount that was not filled in is kept as zero; show it blank
+				return value ? esc(format_currency(value, "INR", 2)) : "";
 			};
 			let html =
 				"<table><thead><tr><th>Stage</th><th class=\"ekka-num\">Total Amount</th><th>Probability (%)</th><th class=\"ekka-num\">Expected Revenue</th>" +
@@ -119,6 +123,10 @@ frappe.provide("ekka_windows");
 		refresh: function (frm) {
 			ekka_windows.stage_bar(frm);
 			ekka_windows.stage_history(frm);
+			// the stage decides whether an opportunity is open, won or lost; no separate Close / Reopen
+			setTimeout(function () {
+				["Close", "Reopen"].forEach(function (label) { frm.remove_custom_button(__(label)); });
+			}, 400);
 		},
 	});
 })();

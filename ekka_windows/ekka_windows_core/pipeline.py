@@ -52,15 +52,14 @@ def apply_stage_rules(doc, method=None):
 	"""Set probability and status from the stage when the stage is new or has changed.
 
 	Stages that are not part of the pipeline (older values kept on historical
-	records) are left alone.
+	records) keep their probability and status.
 	"""
 	rule = _RULES.get(doc.get("sales_stage"))
-	if not rule:
-		return
+	if rule and (doc.is_new() or doc.has_value_changed("sales_stage")):
+		probability, category = rule
+		doc.probability = probability
+		doc.status = _STATUS_FOR_CATEGORY[category]
 
-	if not (doc.is_new() or doc.has_value_changed("sales_stage")):
-		return
-
-	probability, category = rule
-	doc.probability = probability
-	doc.status = _STATUS_FOR_CATEGORY[category]
+	# expected revenue follows the amount and the probability
+	if doc.meta.has_field("custom_expected_revenue"):
+		doc.custom_expected_revenue = (doc.get("opportunity_amount") or 0) * (doc.get("probability") or 0) / 100.0
