@@ -1,0 +1,2912 @@
+{
+ "dashboards": [
+  {
+   "name": "Org Overview",
+   "components": [
+    {
+     "name": "LEADS THIS MONTH",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "REVENUE THIS MONTH",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Closing_Date",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Closing_Date",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Closed Won}"
+     },
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 3,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "OPPORTUNITIES IN PIPELINE",
+     "type": "kpi",
+     "viz": "basic",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Open}"
+     },
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "less_equal",
+      "v": "${AGEINDAYS}+240"
+     },
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 6,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "ACCOUNTS THIS MONTH",
+     "type": "kpi",
+     "viz": "growth_index",
+     "module": "Accounts",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 9,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "LEAD GENERATION TARGET - THIS YEAR",
+     "type": "target_meter",
+     "viz": "dial_gauge_with_max_value",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "equal",
+      "v": "${THISYEAR}"
+     },
+     "max_rows": -1,
+     "target": 1000,
+     "grid": {
+      "x": 0,
+      "y": 1,
+      "width": 4,
+      "height": 3
+     }
+    },
+    {
+     "name": "REVENUE TARGET - THIS YEAR",
+     "type": "target_meter",
+     "viz": "bar",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "date_filter": {
+      "f": "Closing_Date",
+      "c": "equal",
+      "v": "${THISYEAR}"
+     },
+     "max_rows": -1,
+     "target": 10000,
+     "grid": {
+      "x": 4,
+      "y": 1,
+      "width": 8,
+      "height": 3
+     }
+    },
+    {
+     "name": "LAST 3 MONTHS PERFORMANCE MONITOR",
+     "type": "comparator",
+     "viz": "elegant",
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 4,
+      "width": 4,
+      "height": 5
+     },
+     "sub": [
+      {
+       "name": "LEADS CREATED",
+       "type": "comparator",
+       "viz": "elegant",
+       "module": "Leads",
+       "aggs": [
+        {
+         "fn": "count",
+         "f": "id",
+         "label": "Record Id"
+        }
+       ],
+       "group": [
+        {
+         "f": "Created_Time",
+         "gran": "month",
+         "label": "Created Time"
+        }
+       ],
+       "max_rows": -1
+      },
+      {
+       "name": "DEALS CREATED",
+       "type": "comparator",
+       "viz": "elegant",
+       "module": "Deals",
+       "aggs": [
+        {
+         "fn": "count",
+         "f": "id",
+         "label": "Record Id"
+        }
+       ],
+       "group": [
+        {
+         "f": "Created_Time",
+         "gran": "month",
+         "label": "Created Time"
+        }
+       ],
+       "max_rows": -1
+      },
+      {
+       "name": "DEALS WON",
+       "type": "comparator",
+       "viz": "elegant",
+       "module": "Deals",
+       "aggs": [
+        {
+         "fn": "count",
+         "f": "id",
+         "label": "Record Id"
+        }
+       ],
+       "group": [
+        {
+         "f": "Closing_Date",
+         "gran": "month",
+         "label": "Closing Date"
+        }
+       ],
+       "filters": {
+        "f": "Stage",
+        "c": "equal",
+        "v": "Closed Won"
+       },
+       "max_rows": -1
+      },
+      {
+       "name": "REVENUE WON",
+       "type": "comparator",
+       "viz": "elegant",
+       "module": "Deals",
+       "aggs": [
+        {
+         "fn": "sum",
+         "f": "Amount",
+         "label": "Total Amount"
+        }
+       ],
+       "group": [
+        {
+         "f": "Closing_Date",
+         "gran": "month",
+         "label": "Closing Date"
+        }
+       ],
+       "filters": {
+        "f": "Stage",
+        "c": "equal",
+        "v": "Closed Won"
+       },
+       "max_rows": -1
+      },
+      {
+       "name": "OPEN AMOUNT",
+       "type": "comparator",
+       "viz": "elegant",
+       "module": "Deals",
+       "aggs": [
+        {
+         "fn": "sum",
+         "f": "Amount",
+         "label": "Total Amount"
+        }
+       ],
+       "group": [
+        {
+         "f": "Closing_Date",
+         "gran": "month",
+         "label": "Closing Date"
+        }
+       ],
+       "filters": {
+        "f": "Stage",
+        "c": "not_equal",
+        "v": [
+         "Closed Lost",
+         "Closed Lost to Competition",
+         "Closed Won"
+        ]
+       },
+       "max_rows": -1
+      }
+     ]
+    },
+    {
+     "name": "LEADS BY SOURCE",
+     "type": "chart",
+     "viz": "donut",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Lead_Source",
+       "gran": null,
+       "label": "Lead Source"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 4,
+      "y": 4,
+      "width": 5,
+      "height": 5
+     }
+    },
+    {
+     "name": "PROLIFIC SALES REPS",
+     "type": "kpi",
+     "viz": "scorecard_bar",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Opportunity Owner"
+      }
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Closed Won}"
+     },
+     "date_filter": {
+      "f": "Closing_Date",
+      "c": "equal",
+      "v": "${THISYEAR}"
+     },
+     "max_rows": 20,
+     "grid": {
+      "x": 9,
+      "y": 4,
+      "width": 3,
+      "height": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "Lead Analytics",
+   "components": [
+    {
+     "name": "TODAY'S LEADS",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${TODAY}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${YESTERDAY_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 2
+     }
+    },
+    {
+     "name": "TOP 10 LEAD SOURCES",
+     "type": "kpi",
+     "viz": "scorecard_bar",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Lead_Source",
+       "gran": null,
+       "label": "Lead Source"
+      }
+     ],
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "equal",
+      "v": "${THISYEAR}"
+     },
+     "max_rows": 10,
+     "grid": {
+      "x": 3,
+      "y": 0,
+      "width": 3,
+      "height": 4
+     }
+    },
+    {
+     "name": "SALES FUNNEL",
+     "type": "funnel",
+     "viz": "standard",
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 0,
+      "width": 6,
+      "height": 7
+     },
+     "sub": [
+      {
+       "name": "LEADS CREATED",
+       "type": "funnel",
+       "viz": "standard",
+       "module": "Leads",
+       "aggs": [
+        {
+         "fn": "count",
+         "f": "id",
+         "label": "Record Id"
+        }
+       ],
+       "group": [
+        {
+         "f": "Lead_Source",
+         "gran": null,
+         "label": "Lead Source"
+        }
+       ],
+       "filters": {
+        "op": "or",
+        "group": [
+         {
+          "f": "Converted__s",
+          "c": "equal",
+          "v": true
+         },
+         {
+          "f": "Converted__s",
+          "c": "equal",
+          "v": false
+         }
+        ]
+       },
+       "date_filter": {
+        "f": "Created_Time",
+        "c": "equal",
+        "v": "${THISYEAR}"
+       },
+       "max_rows": -1
+      },
+      {
+       "name": "CONVERTED TO CONTACTS",
+       "type": "funnel",
+       "viz": "standard",
+       "module": "Leads",
+       "aggs": [
+        {
+         "fn": "count",
+         "f": "id",
+         "label": "Record Id"
+        }
+       ],
+       "group": [
+        {
+         "f": "Lead_Source",
+         "gran": null,
+         "label": "Lead Source"
+        }
+       ],
+       "date_filter": {
+        "f": "Created_Time",
+        "c": "equal",
+        "v": "${THISYEAR}"
+       },
+       "joins": [
+        "Converted_Contact"
+       ],
+       "max_rows": -1
+      },
+      {
+       "name": "CUSTOMERS",
+       "type": "funnel",
+       "viz": "standard",
+       "module": "Leads",
+       "aggs": [
+        {
+         "fn": "count",
+         "f": "id",
+         "label": "Record Id"
+        }
+       ],
+       "group": [
+        {
+         "f": "Lead_Source",
+         "gran": null,
+         "label": "Lead Source"
+        }
+       ],
+       "filters": {
+        "f": "Converted_Contact.Deals__r.Stage",
+        "c": "equal",
+        "v": "Closed Won"
+       },
+       "date_filter": {
+        "f": "Created_Time",
+        "c": "equal",
+        "v": "${THISYEAR}"
+       },
+       "joins": [
+        "Converted_Contact",
+        "Converted_Contact.Deals__r"
+       ],
+       "max_rows": -1
+      }
+     ]
+    },
+    {
+     "name": "THIS WEEK'S LEADS",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISWEEK}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTWEEK_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 2,
+      "width": 3,
+      "height": 2
+     }
+    },
+    {
+     "name": "TOP LEAD OWNERS",
+     "type": "kpi",
+     "viz": "scorecard",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      },
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Lead Owner"
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": 5,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 4,
+      "width": 3,
+      "height": 3
+     }
+    },
+    {
+     "name": "JUNK LEADS BY SOURCE",
+     "type": "kpi",
+     "viz": "scorecard_bar",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Lead_Source",
+       "gran": null,
+       "label": "Lead Source"
+      }
+     ],
+     "filters": {
+      "f": "Lead_Status",
+      "c": "equal",
+      "v": "Opportunity"
+     },
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "equal",
+      "v": "${THISYEAR}"
+     },
+     "max_rows": 10,
+     "grid": {
+      "x": 3,
+      "y": 4,
+      "width": 3,
+      "height": 3
+     }
+    },
+    {
+     "name": "LEADS BY INDUSTRY",
+     "type": "chart",
+     "viz": "donut",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Industry",
+       "gran": null,
+       "label": "Industry"
+      }
+     ],
+     "filters": {
+      "f": "Created_Time",
+      "c": "equal",
+      "v": "${THISMONTH}"
+     },
+     "max_rows": 75,
+     "grid": {
+      "x": 6,
+      "y": 7,
+      "width": 6,
+      "height": 6
+     }
+    },
+    {
+     "name": "MONTHLY LEAD CREATION",
+     "type": "chart",
+     "viz": "column",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 0,
+      "y": 7,
+      "width": 6,
+      "height": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "Opportunity Insights",
+   "components": [
+    {
+     "name": "REVENUE THIS MONTH",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Closing_Date",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Closing_Date",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Closed Won}"
+     },
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "OPPORTUNITIES CREATED",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 3,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "OPPORTUNITIES IN PIPELINE",
+     "type": "kpi",
+     "viz": "basic",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Open}"
+     },
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "less_equal",
+      "v": "${AGEINDAYS}+240"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "REVENUE LOST",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Closing_Date",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Closing_Date",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Closed Lost}"
+     },
+     "max_rows": -1,
+     "objective": "decrease",
+     "grid": {
+      "x": 9,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "REVENUE BY USERS",
+     "type": "kpi",
+     "viz": "scorecard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      },
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Opportunity Owner"
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Closed Won}"
+     },
+     "max_rows": 20,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 1,
+      "width": 3,
+      "height": 5
+     }
+    },
+    {
+     "name": "OPPORTUNITIES BY STAGES",
+     "type": "chart",
+     "viz": "funnel",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Stage",
+       "gran": null,
+       "label": "Stage"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 3,
+      "y": 1,
+      "width": 5,
+      "height": 5
+     }
+    },
+    {
+     "name": "OPEN AMOUNT BY USERS",
+     "type": "kpi",
+     "viz": "scorecard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      },
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Opportunity Owner"
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "${CATEGORY.Open}"
+     },
+     "max_rows": 20,
+     "objective": "increase",
+     "grid": {
+      "x": 8,
+      "y": 1,
+      "width": 4,
+      "height": 5
+     }
+    },
+    {
+     "name": "AMOUNT BY STAGE",
+     "type": "chart",
+     "viz": "column",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "Stage",
+       "gran": null,
+       "label": "Stage"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 5
+     }
+    },
+    {
+     "name": "AMOUNT BY LEAD SOURCE",
+     "type": "chart",
+     "viz": "column",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "Lead_Source",
+       "gran": null,
+       "label": "Lead Source"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 0,
+      "y": 11,
+      "width": 12,
+      "height": 7
+     }
+    }
+   ]
+  },
+  {
+   "name": "Marketing Metrics",
+   "components": [
+    {
+     "name": "TOTAL CAMPAIGNS",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Campaigns",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "ACTUAL COST",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Campaigns",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Actual_Cost",
+       "label": "Actual Cost"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 3,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "BUDGETED COST",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Campaigns",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Budgeted_Cost",
+       "label": "Budgeted Cost"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 6,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "EXPECTED REVENUE",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Campaigns",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Expected_Revenue",
+       "label": "Expected Revenue"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 9,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "CAMPAIGNS BY TYPE",
+     "type": "chart",
+     "viz": "column_stacked",
+     "module": "Campaigns",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Campaign_Name",
+       "gran": null,
+       "label": "Order By (Sales)"
+      },
+      {
+       "f": "Type",
+       "gran": null,
+       "label": "Production stages"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 0,
+      "y": 1,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "name": "CAMPAIGNS BY REVENUE AMOUNT",
+     "type": "chart",
+     "viz": "column",
+     "module": "Campaigns",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Deals__r.Amount",
+       "label": "Total Amount (Opportunities)"
+      }
+     ],
+     "group": [
+      {
+       "f": "Campaign_Name",
+       "gran": null,
+       "label": "Order By (Sales)"
+      }
+     ],
+     "joins": [
+      "Deals__r"
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 6,
+      "y": 1,
+      "width": 6,
+      "height": 5
+     }
+    },
+    {
+     "name": "CAMPAIGNS BY LEADS",
+     "type": "chart",
+     "viz": "column",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Campaigns__r.Campaign_Name",
+       "gran": null,
+       "label": "Campaign Name (Campaigns)"
+      }
+     ],
+     "joins": [
+      "Campaigns__r"
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 6
+     }
+    }
+   ]
+  },
+  {
+   "name": "Activity Stats",
+   "components": [
+    {
+     "name": "OPEN TASKS",
+     "type": "kpi",
+     "viz": "basic",
+     "module": "Tasks",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "filters": {
+      "f": "Status",
+      "c": "not_equal",
+      "v": "Order Received"
+     },
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "less_equal",
+      "v": "${AGEINDAYS}+240"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "TASKS COMPLETED",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Tasks",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Closed_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Closed_Time",
+         "c": "equal",
+         "v": "${LASTMONTH_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 3,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "CALLS THIS WEEK",
+     "type": "kpi",
+     "viz": "basic",
+     "module": "Calls",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "filters": {
+      "f": "Call_Start_Time",
+      "c": "equal",
+      "v": "${THISWEEK}"
+     },
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "less_equal",
+      "v": "${AGEINDAYS}+240"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "MEETINGS THIS MONTH",
+     "type": "kpi",
+     "viz": "basic",
+     "module": "Events",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "date_filter": {
+      "f": "Start_DateTime",
+      "c": "equal",
+      "v": "${THISMONTH}"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 9,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "OVERDUE TASKS",
+     "type": "kpi",
+     "viz": "basic",
+     "module": "Tasks",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "filters": {
+      "op": "and",
+      "group": [
+       {
+        "f": "Due_Date",
+        "c": "equal",
+        "v": "${YESTERDAYMINUS}"
+       },
+       {
+        "f": "Status",
+        "c": "not_equal",
+        "v": "Completed"
+       }
+      ]
+     },
+     "date_filter": {
+      "f": "Created_Time",
+      "c": "less_equal",
+      "v": "${AGEINDAYS}+240"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 1,
+      "width": 3,
+      "height": 2
+     }
+    },
+    {
+     "name": "CALLS BY PURPOSE",
+     "type": "chart",
+     "viz": "column",
+     "module": "Calls",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Call_Purpose",
+       "gran": null,
+       "label": "Call Purpose"
+      }
+     ],
+     "max_rows": 75,
+     "grid": {
+      "x": 3,
+      "y": 1,
+      "width": 9,
+      "height": 7
+     }
+    },
+    {
+     "name": "TASKS BY USERS",
+     "type": "kpi",
+     "viz": "scorecard",
+     "module": "Tasks",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      },
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Task Owner"
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISYEAR}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTYEAR_RELATIVE}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Status",
+      "c": "equal",
+      "v": "Order Received"
+     },
+     "max_rows": 20,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 3,
+      "width": 3,
+      "height": 5
+     }
+    },
+    {
+     "name": "May",
+     "type": "chart",
+     "viz": "column",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Lead Owner"
+      }
+     ],
+     "filters": {
+      "f": "Created_Time",
+      "c": "equal",
+      "v": "${TODAY}"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 8,
+      "width": 6,
+      "height": 3
+     }
+    }
+   ]
+  },
+  {
+   "name": "CRM Executive Dashboard",
+   "components": [
+    {
+     "name": "Total Leads",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "Total Opportunities",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 3,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "Won Revenue.",
+     "type": "kpi",
+     "viz": "growth_index",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": [
+       "Order Confirmed",
+       "Order Proceed to Ekka Manufcuring",
+       "Manufacturing",
+       "Dispatch",
+       "Installation Ongoing",
+       "Installation Completed",
+       "Handover & Closure",
+       "Dispatch Closed ( METAL)",
+       "Dispatch Closed (Venture)"
+      ]
+     },
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 6,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "Lost Revenue",
+     "type": "kpi",
+     "viz": "growth_index",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "Closed Lost"
+     },
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 9,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "Largest Open Deals",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      },
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "op": "and",
+      "group": [
+       {
+        "f": "Stage",
+        "c": "not_equal",
+        "v": [
+         "Order Confirmed",
+         "Order Proceed to Ekka Manufcuring",
+         "Manufacturing",
+         "Dispatch",
+         "Installation Ongoing",
+         "Installation Completed",
+         "Handover & Closure",
+         "Dispatch Closed ( METAL)"
+        ]
+       },
+       {
+        "f": "Stage",
+        "c": "not_equal",
+        "v": "Closed Lost"
+       }
+      ]
+     },
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 1,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "Pipeline Value",
+     "type": "kpi",
+     "viz": "growth_index",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      },
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 3,
+      "y": 1,
+      "width": 3,
+      "height": 1
+     }
+    },
+    {
+     "name": "Won Revenue Trend",
+     "type": "chart",
+     "viz": "treemap",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": [
+       "Order Confirmed",
+       "Order Proceed to Ekka Manufcuring",
+       "Manufacturing",
+       "Dispatch",
+       "Installation Ongoing",
+       "Installation Completed",
+       "Handover & Closure",
+       "Dispatch Closed ( METAL)",
+       "Dispatch Closed (Venture)"
+      ]
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 1,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Leads by Source",
+     "type": "chart",
+     "viz": "donut",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Lead_Source",
+       "gran": null,
+       "label": "Lead Source"
+      }
+     ],
+     "filters": {
+      "f": "Created_Time",
+      "c": "equal",
+      "v": "${THISMONTH}"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 2,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Leads by Lead Owner",
+     "type": "chart",
+     "viz": "bar",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Lead Owner"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 4,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Leads by Company",
+     "type": "chart",
+     "viz": "column_stacked",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Company_List",
+       "gran": null,
+       "label": "Company List"
+      },
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 5,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Opportunities by Lead Owner",
+     "type": "chart",
+     "viz": "pie",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Opportunity Owner"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 7,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Lead Conversion by Stage",
+     "type": "chart",
+     "viz": "treemap",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Lead_Status",
+       "gran": null,
+       "label": "Lead Status"
+      },
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 8,
+      "width": 6,
+      "height": 4
+     }
+    },
+    {
+     "name": "Pipeline Value Across Stages",
+     "type": "chart",
+     "viz": "bar_stacked",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Stage",
+       "gran": null,
+       "label": "Stage"
+      },
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "filters": {
+      "f": "Pipeline",
+      "c": "equal",
+      "v": "Standard (Standard)"
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 10,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Revenue by Salesperson",
+     "type": "chart",
+     "viz": "column",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Opportunity Owner"
+      }
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": [
+       "Order Confirmed",
+       "Dispatch Closed ( METAL)"
+      ]
+     },
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 12,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Deals by Status",
+     "type": "chart",
+     "viz": "column",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Stage",
+       "gran": null,
+       "label": "Stage"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 13,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Monthly Lead Generation Trend",
+     "type": "chart",
+     "viz": "spline",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 15,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Call Performance Analysis",
+     "type": "chart",
+     "viz": "pie",
+     "module": "Calls",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Owner",
+       "gran": null,
+       "label": "Call Owner"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 16,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Revenue Comparison",
+     "type": "chart",
+     "viz": "butterfly",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "Stage",
+       "gran": null,
+       "label": "Stage"
+      },
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": "Compare"
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "${THISMONTH}",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${THISMONTH}"
+        }
+       },
+       {
+        "name": "${LASTMONTH}",
+        "crit": {
+         "f": "Created_Time",
+         "c": "equal",
+         "v": "${LASTMONTH}"
+        }
+       }
+      ]
+     ],
+     "filters": {
+      "f": "Stage",
+      "c": "equal",
+      "v": "Order Confirmed"
+     },
+     "max_rows": 75,
+     "grid": {
+      "x": 0,
+      "y": 18,
+      "width": 6,
+      "height": 4
+     }
+    },
+    {
+     "name": "Opportunities by Company",
+     "type": "chart",
+     "viz": "treemap",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Company_Lists",
+       "gran": null,
+       "label": "Company Lists"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 6,
+      "y": 19,
+      "width": 6,
+      "height": 3
+     }
+    },
+    {
+     "name": "Created time - By Month",
+     "type": "chart",
+     "viz": "column",
+     "module": "Leads",
+     "aggs": [
+      {
+       "fn": "count",
+       "f": "id",
+       "label": "Record Id"
+      }
+     ],
+     "group": [
+      {
+       "f": "Created_Time",
+       "gran": "month",
+       "label": "Created Time"
+      }
+     ],
+     "max_rows": -1,
+     "grid": {
+      "x": 0,
+      "y": 22,
+      "width": 6,
+      "height": 3
+     }
+    }
+   ]
+  },
+  {
+   "name": "Opportunity Amount Dashboard",
+   "components": [
+    {
+     "name": "Total Opportunity Amount",
+     "type": "kpi",
+     "viz": "standard",
+     "module": "Deals",
+     "aggs": [
+      {
+       "fn": "sum",
+       "f": "Amount",
+       "label": "Total Amount"
+      }
+     ],
+     "group": [
+      {
+       "f": "{{bucket_id1}}",
+       "gran": null,
+       "label": null
+      }
+     ],
+     "buckets": [
+      [
+       {
+        "name": "$case_0",
+        "crit": {
+         "f": "Created_Time",
+         "c": "between",
+         "v": [
+          "2000-01-01T00:00:00+05:30",
+          "2099-12-31T23:59:59+05:30"
+         ]
+        }
+       },
+       {
+        "name": "$case_1",
+        "crit": {
+         "f": "Created_Time",
+         "c": "between",
+         "v": [
+          "2000-01-01T00:00:00+05:30",
+          "2099-12-31T23:59:59+05:30"
+         ]
+        }
+       }
+      ]
+     ],
+     "max_rows": -1,
+     "objective": "increase",
+     "grid": {
+      "x": 0,
+      "y": 0,
+      "width": 3,
+      "height": 1
+     }
+    }
+   ]
+  }
+ ],
+ "reports": [
+  {
+   "name": "Bill To Party Report",
+   "type": "tabular",
+   "module": "Deals",
+   "cols": [
+    "Deal_Name",
+    "Amount_Received",
+    "Next_Step",
+    "Account_Name",
+    "Shyam_ji_lead_ID",
+    "Location",
+    "Type",
+    "Pending_Amount",
+    "Amount",
+    "Stage",
+    "Owner"
+   ],
+   "labels": [
+    "Opportunity Name",
+    "Advance Received",
+    "Bill To Party",
+    "Account Name",
+    "Client ID",
+    "Location",
+    "GST Applied",
+    "Pending Amount",
+    "Total Amount",
+    "Stage",
+    "Opportunity Owner"
+   ],
+   "group": [],
+   "aggr": [],
+   "filter": null,
+   "stages": null,
+   "sort": null,
+   "desc": null
+  },
+  {
+   "name": "Pending Amount (not empty)",
+   "type": "tabular",
+   "module": "Deals",
+   "cols": [
+    "Deal_Name",
+    "Account_Name",
+    "Amount_Received",
+    "Shyam_ji_lead_ID",
+    "Pending_Amount",
+    "Amount",
+    "Stage",
+    "Type",
+    "Phone_1",
+    "Owner",
+    "Description",
+    "Created_Time",
+    "Location",
+    "Modified_Time"
+   ],
+   "labels": [
+    "Opportunity Name",
+    "Account Name",
+    "Advance Received",
+    "Client ID",
+    "Pending Amount",
+    "Total Amount",
+    "Stage",
+    "GST Applied",
+    "Mobile",
+    "Opportunity Owner",
+    "Description",
+    "Created Time",
+    "Location",
+    "Modified Time"
+   ],
+   "group": [],
+   "aggr": [],
+   "filter": [
+    "Pending_Amount",
+    "not_equal",
+    "${EMPTY}"
+   ],
+   "stages": [
+    "Order Confirmed",
+    "Order Proceed to Ekka Manufcuring",
+    "Manufacturing",
+    "Client Confirmation Pending",
+    "Dispatch",
+    "Installation Ongoing",
+    "Installation Completed",
+    "QC Process",
+    "Payment Pending – Handover Hold",
+    "Handover & Closure",
+    "Handover / Payment Pending",
+    "Testimonial / Feedback",
+    "Warranty / Ekka care",
+    "Ekka Services"
+   ],
+   "sort": null,
+   "desc": null
+  },
+  {
+   "name": "Fabrictors Data",
+   "type": "tabular",
+   "module": "Fabricators",
+   "cols": [
+    "Name",
+    "Fabricators_used_for",
+    "Lead_Name",
+    "Status"
+   ],
+   "labels": [
+    "Party Name",
+    "Fabricators used for",
+    "Lead Name",
+    "Products Types"
+   ],
+   "group": [],
+   "aggr": [],
+   "filter": null,
+   "stages": null,
+   "sort": null,
+   "desc": null
+  },
+  {
+   "name": "Opportunity Amount Summary",
+   "type": "summary",
+   "module": "Deals",
+   "cols": [
+    "Deal_Name",
+    "Amount"
+   ],
+   "labels": [
+    "Opportunity Name",
+    "Total Amount"
+   ],
+   "group": [
+    "Account_Name.Account_Name"
+   ],
+   "aggr": [
+    [
+     "sum",
+     "Amount"
+    ]
+   ],
+   "filter": null,
+   "stages": [
+    "Order Confirmed",
+    "Order Proceed to Ekka Manufcuring",
+    "Dispatch",
+    "Installation Completed",
+    "Handover & Closure"
+   ],
+   "sort": null,
+   "desc": "Account-wise sum of Total Amount for all Opportunities."
+  },
+  {
+   "name": "Accounts Wise Amount Report",
+   "type": "tabular",
+   "module": "Deals",
+   "cols": [
+    "Account_Name",
+    "Deal_Name",
+    "Company_Lists",
+    "Pending_Amount",
+    "Amount_Received",
+    "Amount"
+   ],
+   "labels": [
+    "Account Name",
+    "Opportunity Name",
+    "Company Lists",
+    "Pending Amount",
+    "Advance Received",
+    "Total Amount"
+   ],
+   "group": [],
+   "aggr": [],
+   "filter": [
+    "Amount_Received",
+    "not_equal",
+    "${EMPTY}"
+   ],
+   "stages": [
+    "Order Confirmed",
+    "Installation Completed",
+    "Handover & Closure"
+   ],
+   "sort": null,
+   "desc": null
+  },
+  {
+   "name": "Pending Amount (Empty)",
+   "type": "summary",
+   "module": "Deals",
+   "cols": [
+    "Deal_Name",
+    "Account_Name",
+    "Pending_Amount",
+    "Amount_Received",
+    "Amount",
+    "Owner",
+    "Stage"
+   ],
+   "labels": [
+    "Opportunity Name",
+    "Account Name",
+    "Pending Amount",
+    "Advance Received",
+    "Total Amount",
+    "Opportunity Owner",
+    "Stage"
+   ],
+   "group": [
+    "Stage"
+   ],
+   "aggr": [],
+   "filter": [
+    "Pending_Amount",
+    "equal",
+    "${EMPTY}"
+   ],
+   "stages": [
+    "Order Confirmed",
+    "Order Proceed to Ekka Manufcuring",
+    "Manufacturing",
+    "Dispatch",
+    "Dispatch Closed ( METAL)",
+    "Dispatch Closed (Venture)"
+   ],
+   "sort": [
+    "Pending_Amount",
+    "desc"
+   ],
+   "desc": null
+  }
+ ]
+}
