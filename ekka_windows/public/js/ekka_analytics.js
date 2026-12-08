@@ -487,7 +487,8 @@ frappe.provide("ekka_windows");
 
 	const cell = function (value, column) {
 		if (value === null || value === undefined || value === "") return "-";
-		if (column.type === "currency") return esc(money(value));
+		// an amount that was never filled in is stored as zero; show it blank, as a dash
+		if (column.type === "currency") return value ? esc(money(value)) : "-";
 		if (column.type === "datetime") return esc(frappe.datetime.str_to_user(value));
 		return esc(value);
 	};
