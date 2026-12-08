@@ -308,6 +308,29 @@ def import_template(template):
 
 
 @frappe.whitelist()
+def reorder_template(template, lists):
+	"""Put the tasks of a template in the order of its task lists (tasks keep their order inside a list)."""
+	frappe.only_for("System Manager")
+	lists = [(name or "").strip().lower() for name in frappe.parse_json(lists)]
+	doc = frappe.get_doc("Project Template", template)
+	types = dict(
+		frappe.get_all("Task", filters={"name": ["in", [row.task for row in doc.tasks]]}, fields=["name", "type"], as_list=True)
+	)
+
+	def place(row):
+		kind = (types.get(row.task) or "").strip().lower()
+		return lists.index(kind) if kind in lists else len(lists)
+
+	rows = sorted(doc.tasks, key=lambda row: (place(row), row.idx))
+	for position, row in enumerate(rows, start=1):
+		row.idx = position
+	doc.tasks = rows
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return [types.get(row.task) for row in doc.tasks]
+
+
+@frappe.whitelist()
 def rename_template(old, new):
 	frappe.only_for("System Manager")
 	if frappe.db.exists("Project Template", old) and not frappe.db.exists("Project Template", new):

@@ -140,7 +140,9 @@ frappe.provide("ekka_windows");
 	// ------------------------------------------------------------ tasks of a project
 
 	ekka_windows.project_tasks = function (frm) {
-		const tab = frm.layout.tabs && frm.layout.tabs[0] && frm.layout.tabs[0].wrapper;
+		// the tab that holds the project name is the one people see first
+		const field = frm.fields_dict.project_name;
+		const tab = field && field.tab && field.tab.wrapper;
 		const $home = tab ? $(tab) : $(frm.layout.wrapper);
 		$(frm.layout.wrapper).find(".ekka-proj-box").remove();
 		if (frm.is_new()) return;
