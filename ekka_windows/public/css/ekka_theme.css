@@ -705,3 +705,26 @@ img[src*="frappe-framework-logo"] {
 .ekka-filter-del { font-size: 18px; color: var(--text-muted, #8d99a6); text-decoration: none; }
 .ekka-col-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 14px; max-height: 220px; overflow: auto; }
 .ekka-col-pick label { font-weight: 400; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Opportunity: stage bar and stage history */
+.ekka-stage-bar { background: var(--card-bg, #fff); border: 1px solid var(--border-color, #e2e6e9); border-radius: 8px; padding: 10px 14px; margin: 10px 14px 4px; }
+.ekka-stage-dates { display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; color: var(--text-muted, #6c7680); margin-bottom: 6px; }
+.ekka-stage-dates .ekka-right { text-align: right; }
+.ekka-stage-now { display: inline-block; padding: 2px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #e2e6e9; }
+.ekka-stage-row { display: flex; align-items: center; gap: 6px; }
+.ekka-stage-steps { flex: 1; display: flex; overflow-x: auto; scrollbar-width: none; }
+.ekka-stage-steps::-webkit-scrollbar { display: none; }
+.ekka-stage-step { flex: 0 0 auto; padding: 6px 22px 6px 26px; margin-right: -10px; font-size: 12px; white-space: nowrap; color: var(--text-color, #1f272e); background: var(--control-bg, #f3f3f3); text-decoration: none !important; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+.ekka-stage-step:first-child { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); padding-left: 14px; }
+.ekka-stage-step:hover { background: #dfe6ee; }
+.ekka-stage-step.ekka-active { font-weight: 600; }
+.ekka-stage-pick > .btn { border: 1px solid var(--border-color, #d1d8dd); padding: 3px 8px; }
+.ekka-stage-won > .btn { background: #e3f6e8; }
+.ekka-stage-lost > .btn { background: #fde4e4; }
+.ekka-stage-pick .dropdown-menu { max-height: 300px; overflow-y: auto; }
+.ekka-stage-menu-title { padding: 4px 12px; font-weight: 600; font-size: 12px; }
+.ekka-stage-tick { display: inline-block; width: 16px; }
+.ekka-stage-pick .ekka-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.ekka-stage-history { margin: 18px 0 8px; padding: 0 15px; }
+.ekka-stage-history-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.ekka-stage-pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }

@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-08 16:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "opportunity",
+  "stage",
+  "amount",
+  "probability",
+  "expected_revenue",
+  "closing_date",
+  "stage_time",
+  "changed_by",
+  "zoho_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "opportunity",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Opportunity",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Stage"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Total Amount"
+  },
+  {
+   "fieldname": "probability",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Probability (%)"
+  },
+  {
+   "fieldname": "expected_revenue",
+   "fieldtype": "Currency",
+   "label": "Expected Revenue"
+  },
+  {
+   "fieldname": "closing_date",
+   "fieldtype": "Date",
+   "label": "Closing Date"
+  },
+  {
+   "fieldname": "stage_time",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Modified Time"
+  },
+  {
+   "fieldname": "changed_by",
+   "fieldtype": "Data",
+   "label": "Modified By"
+  },
+  {
+   "fieldname": "zoho_id",
+   "fieldtype": "Data",
+   "label": "Zoho ID",
+   "search_index": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-08 16:30:00",
+ "modified_by": "Administrator",
+ "module": "Ekka Windows Core",
+ "name": "Opportunity Stage History",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "stage_time",
+ "sort_order": "DESC",
+ "states": []
+}
