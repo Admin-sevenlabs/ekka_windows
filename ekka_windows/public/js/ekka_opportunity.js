@@ -21,7 +21,18 @@ frappe.provide("ekka_windows");
 		const target = pipeline().filter(function (s) { return s.stage === stage; })[0];
 		frm.set_value("sales_stage", stage).then(function () {
 			// a lost stage first asks for the lost reason; that prompt saves the opportunity itself
-			if (target && target.category === "Lost" && !(frm.doc.lost_reasons || []).length) return;
+			if (target && target.category === "Lost" && !(frm.doc.lost_reasons || []).length) {
+				frm.trigger("set_as_lost_dialog");
+				setTimeout(function () {
+					const prompt = window.cur_dialog;
+					if (!prompt || !prompt.$wrapper) return;
+					// closing the prompt without a reason puts the stage back
+					prompt.$wrapper.one("hidden.bs.modal", function () {
+						setTimeout(function () { if (frm.is_dirty()) frm.reload_doc(); }, 1500);
+					});
+				}, 600);
+				return;
+			}
 			frm.save();
 		});
 	};
