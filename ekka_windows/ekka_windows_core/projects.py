@@ -1,5 +1,6 @@
 """Projects: created from a template, linked to the opportunity, tasks shown by task list."""
 
+import html
 import re
 
 import frappe
@@ -285,7 +286,7 @@ def import_template(template):
 	rows = []
 	for item in tasks:
 		task = frappe.new_doc("Task")
-		task.subject = (item.get("name") or "").strip()[:140]
+		task.subject = html.unescape(item.get("name") or "").strip()[:140]
 		task.is_template = 1
 		task.status = "Template"
 		task.type = _task_type(list_names.get(str(item.get("list"))))

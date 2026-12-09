@@ -18,7 +18,10 @@ frappe.provide("ekka_windows");
 	const move_to = function (frm, stage) {
 		if (!stage || stage === frm.doc.sales_stage) return;
 		if (!frm.perm || !frm.perm[0] || !frm.perm[0].write) return;
+		const target = pipeline().filter(function (s) { return s.stage === stage; })[0];
 		frm.set_value("sales_stage", stage).then(function () {
+			// a lost stage first asks for the lost reason; that prompt saves the opportunity itself
+			if (target && target.category === "Lost" && !(frm.doc.lost_reasons || []).length) return;
 			frm.save();
 		});
 	};

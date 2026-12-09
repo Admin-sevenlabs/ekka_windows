@@ -193,7 +193,30 @@ frappe.provide("ekka_windows");
 			e.preventDefault();
 			e.stopPropagation();
 			const list = $(this).attr("data-list");
-			frappe.new_doc("Task", { project: frm.doc.name, type: list || undefined });
+			// add the task without leaving the project
+			const dialog = new frappe.ui.Dialog({
+				title: __("New Task"),
+				fields: [
+					{ fieldname: "subject", label: __("Task Name"), fieldtype: "Data", reqd: 1 },
+					{ fieldname: "exp_start_date", label: __("Start Date"), fieldtype: "Date" },
+					{ fieldname: "exp_end_date", label: __("Due Date"), fieldtype: "Date" },
+					{ fieldname: "description", label: __("Description"), fieldtype: "Small Text" },
+				],
+				primary_action_label: __("Add"),
+				primary_action: function (values) {
+					if (values.exp_end_date && values.exp_start_date && values.exp_end_date < values.exp_start_date) {
+						frappe.msgprint(__("Due Date cannot be before Start Date."));
+						return;
+					}
+					const doc = Object.assign({ doctype: "Task", project: frm.doc.name }, values);
+					if (list) doc.type = list;
+					frappe.call({ method: "frappe.client.insert", args: { doc: doc }, freeze: true }).then(function () {
+						dialog.hide();
+						load();
+					});
+				},
+			});
+			dialog.show();
 		});
 		$box.on("change", ".ekka-task-status", function () {
 			const $select = $(this);
@@ -233,8 +256,19 @@ frappe.provide("ekka_windows");
 				frappe.set_route("List", tab.doctype);
 			});
 		});
+		if (listview.doctype === "Project Type" && listview.filter_area) {
+			// the built-in groups that are not in use stay out of the list
+			const unused = ["Internal", "External", "Other"];
+			const has = (listview.filter_area.get() || []).some(function (f) { return f[1] === "name" && f[2] === "not in"; });
+			if (!has) listview.filter_area.add([["Project Type", "name", "not in", unused]]);
+		}
 		if (listview.doctype === "Project" && frappe.model.can_create("Project")) {
-			listview.page.set_primary_action(__("New Project"), function () { ekka_windows.new_project({}); }, "add");
+			// the list re-draws its button after every refresh, so replace what it draws
+			listview.make_new_doc = function () { ekka_windows.new_project({}); };
+			listview.set_primary_action = function () {
+				listview.page.set_primary_action(__("New Project"), function () { ekka_windows.new_project({}); }, "add");
+			};
+			listview.set_primary_action();
 		}
 	};
 
