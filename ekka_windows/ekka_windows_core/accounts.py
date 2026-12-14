@@ -74,13 +74,27 @@ def _attach(row, to_doctype, to_name):
 		frappe.flags.ekka_copying_file = False
 
 
+def _lead_of(doc):
+	"""The lead an opportunity came from: linked directly, or the converted lead with the same Client ID."""
+	if doc.get("opportunity_from") == "Lead" and doc.get("party_name"):
+		return doc.party_name
+	if doc.get("custom_lead"):
+		return doc.custom_lead
+	client_id = doc.get("custom_client_id")
+	if not client_id:
+		return None
+	leads = frappe.get_all(
+		"Lead", filters={"custom_client_id": client_id, "custom_converted": 1}, pluck="name", order_by="creation desc", limit_page_length=1
+	)
+	return leads[0] if leads else None
+
+
 def lead_files_to_opportunity(doc, method=None):
 	"""An opportunity made from a lead carries the lead's attachments."""
 	try:
-		if doc.get("opportunity_from") == "Lead" and doc.get("party_name"):
-			_copy_files("Lead", doc.party_name, "Opportunity", doc.name)
-		elif doc.get("custom_lead"):
-			_copy_files("Lead", doc.custom_lead, "Opportunity", doc.name)
+		lead = _lead_of(doc)
+		if lead:
+			_copy_files("Lead", lead, "Opportunity", doc.name)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "Ekka: lead attachments to opportunity")
 
@@ -108,7 +122,7 @@ def carry_lead_files(opportunity):
 	"""Bring the attachments of the lead onto an opportunity that was converted earlier."""
 	doc = frappe.get_doc("Opportunity", opportunity)
 	doc.check_permission("write")
-	lead = doc.party_name if doc.opportunity_from == "Lead" else doc.get("custom_lead")
+	lead = _lead_of(doc)
 	return _copy_files("Lead", lead, "Opportunity", doc.name) if lead else 0
 
 
