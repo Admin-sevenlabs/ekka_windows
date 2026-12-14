@@ -294,9 +294,33 @@ def lost_lead_prompt(doc, method=None):
 	previous = before.get("custom_lead_status") if before else ""
 	if previous == LOST_STATUS:
 		return
+	frappe.cache().hset("ekka_lost_lead_previous", doc.name, previous or "")
 	frappe.publish_realtime(
 		"ekka_lost_lead",
 		{"lead": doc.name, "title": doc.get("lead_name") or doc.name, "previous": previous},
 		user=frappe.session.user,
 		after_commit=True,
 	)
+
+
+@frappe.whitelist()
+def pending_lost_leads():
+	"""Leads this person marked lost in the last few minutes that still have no reason."""
+	if not frappe.get_meta("Lead").has_field("custom_lost_reason"):
+		return []
+	rows = frappe.get_all(
+		"Lead",
+		filters={
+			"custom_lead_status": LOST_STATUS,
+			"custom_lost_reason": ["is", "not set"],
+			"modified_by": frappe.session.user,
+			"modified": [">", frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=-3)],
+		},
+		fields=["name", "lead_name"],
+		limit_page_length=5,
+	)
+	cache = frappe.cache()
+	return [
+		{"lead": row.name, "title": row.lead_name or row.name, "previous": cache.hget("ekka_lost_lead_previous", row.name) or ""}
+		for row in rows
+	]
