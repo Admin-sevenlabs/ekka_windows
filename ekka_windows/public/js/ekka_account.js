@@ -217,7 +217,10 @@ frappe.provide("ekka_windows");
 		asked[data.lead] = true;
 		const redraw = function () {
 			delete asked[data.lead];
-			if (window.cur_list && cur_list.doctype === "Lead" && cur_list.refresh) cur_list.refresh();
+			if (!window.cur_list || cur_list.doctype !== "Lead" || frappe.get_route()[0] !== "List") return;
+			if (cur_list.refresh) return cur_list.refresh();
+			// the board has no refresh of its own: use the page's reload button
+			$(".page-container:visible .page-icon-group button[data-original-title='Reload']").first().click();
 		};
 		lost_dialog(data.title, function (values) {
 			frappe.call({
