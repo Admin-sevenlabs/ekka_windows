@@ -277,3 +277,26 @@ def setup_account_board():
 		doc.insert()
 	frappe.db.commit()
 	return {"options": options, "board": board}
+
+
+# ---------------------------------------------------------------- lost lead
+
+LOST_STATUS = "Lost lead"
+
+
+def lost_lead_prompt(doc, method=None):
+	"""A lead marked lost without a reason (for example moved on the board) asks the person for the reason."""
+	if frappe.flags.in_import or frappe.flags.in_migrate or not doc.meta.has_field("custom_lost_reason"):
+		return
+	if doc.get("custom_lead_status") != LOST_STATUS or doc.get("custom_lost_reason"):
+		return
+	before = doc.get_doc_before_save()
+	previous = before.get("custom_lead_status") if before else ""
+	if previous == LOST_STATUS:
+		return
+	frappe.publish_realtime(
+		"ekka_lost_lead",
+		{"lead": doc.name, "title": doc.get("lead_name") or doc.name, "previous": previous},
+		user=frappe.session.user,
+		after_commit=True,
+	)

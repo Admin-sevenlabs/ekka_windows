@@ -161,6 +161,81 @@ frappe.provide("ekka_windows");
 	};
 	frappe.ui.form.on("Opportunity", amount_events);
 
+	// ------------------------------------------------------------ lost lead
+
+	const LOST = "Lost lead";
+	const lost_dialog = function (title, on_submit, on_cancel) {
+		let done = false;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Lost Lead") + (title ? ": " + title : ""),
+			fields: [
+				{ fieldname: "reason", label: __("Reason For Loss"), fieldtype: "Link", options: "Opportunity Lost Reason", reqd: 1 },
+				{ fieldname: "remarks", label: __("Remarks"), fieldtype: "Small Text" },
+			],
+			primary_action_label: __("Mark Lost"),
+			primary_action: function (values) {
+				done = true;
+				dialog.hide();
+				on_submit(values);
+			},
+		});
+		dialog.$wrapper.on("hidden.bs.modal", function () { if (!done && on_cancel) on_cancel(); });
+		dialog.show();
+	};
+
+	frappe.ui.form.on("Lead", {
+		refresh: function (frm) { frm.ekka_status = frm.doc.custom_lead_status; },
+		custom_lead_status: function (frm) {
+			if (!frm.fields_dict.custom_lost_reason) return;
+			const previous = frm.ekka_status;
+			if (frm.doc.custom_lead_status !== LOST) {
+				frm.ekka_status = frm.doc.custom_lead_status;
+				return;
+			}
+			if (frm.doc.custom_lost_reason || frm.ekka_asking) return;
+			frm.ekka_asking = true;
+			lost_dialog(frm.doc.lead_name, function (values) {
+				frm.ekka_asking = false;
+				frm.ekka_status = LOST;
+				frm.set_value({ custom_lost_reason: values.reason, custom_lost_remarks: values.remarks || "" }).then(function () {
+					if (!frm.is_new()) frm.save();
+				});
+			}, function () {
+				// closed without a reason: the status goes back
+				frm.ekka_asking = false;
+				frm.set_value("custom_lead_status", previous && previous !== LOST ? previous : "Lead");
+			});
+		},
+	});
+
+	// a lead marked lost from the board or a list has no reason yet: ask for it
+	const asked = {};
+	$(function () {
+		if (!frappe.realtime || !frappe.realtime.on) return;
+		frappe.realtime.on("ekka_lost_lead", function (data) {
+			if (!data || !data.lead || asked[data.lead]) return;
+			const open_form = window.cur_frm && cur_frm.doctype === "Lead" && cur_frm.doc.name === data.lead && frappe.get_route()[0] === "Form";
+			if (open_form) return;
+			asked[data.lead] = true;
+			const redraw = function () {
+				delete asked[data.lead];
+				if (window.cur_list && cur_list.doctype === "Lead" && cur_list.refresh) cur_list.refresh();
+			};
+			lost_dialog(data.title, function (values) {
+				frappe.call({
+					method: "frappe.client.set_value",
+					args: { doctype: "Lead", name: data.lead, fieldname: { custom_lost_reason: values.reason, custom_lost_remarks: values.remarks || "" } },
+				}).then(redraw);
+			}, function () {
+				if (!data.previous) return redraw();
+				frappe.call({
+					method: "frappe.client.set_value",
+					args: { doctype: "Lead", name: data.lead, fieldname: "custom_lead_status", value: data.previous },
+				}).then(redraw);
+			});
+		});
+	});
+
 	frappe.ui.form.on("Customer", {
 		refresh: function (frm) { ekka_windows.account_overview(frm); },
 	});
