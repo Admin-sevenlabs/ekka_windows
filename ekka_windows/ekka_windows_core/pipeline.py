@@ -60,6 +60,11 @@ def apply_stage_rules(doc, method=None):
 		doc.probability = probability
 		doc.status = _STATUS_FOR_CATEGORY[category]
 
+	# sub total, GST, total and remaining follow the amounts entered
+	from ekka_windows.ekka_windows_core.accounts import apply_amounts
+
+	apply_amounts(doc)
+
 	# expected revenue follows the amount and the probability
 	if doc.meta.has_field("custom_expected_revenue"):
 		doc.custom_expected_revenue = (doc.get("opportunity_amount") or 0) * (doc.get("probability") or 0) / 100.0

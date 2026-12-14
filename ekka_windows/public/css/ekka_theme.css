@@ -752,3 +752,10 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 .ekka-task-list.ekka-closed .ekka-task-caret { display: inline-block; transform: rotate(-90deg); }
 .ekka-task-status { border: 0; border-radius: 12px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; }
 .ekka-task-status option { background: #fff; color: #1f272e; }
+
+/* account page and meeting page boxes */
+.ekka-acc-box .ekka-proj-box, .ekka-meet-box .ekka-proj-box { margin-top: 14px; }
+.ekka-meet-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 18px; padding: 10px 12px; }
+.ekka-meet-item { display: flex; flex-direction: column; font-size: 13px; }
+.ekka-meet-label { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+.ekka-meet-sub { padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
