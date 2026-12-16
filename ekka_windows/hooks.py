@@ -54,6 +54,6 @@ doc_events = {
 # Meeting reminders that have fallen due
 scheduler_events = {
 	"cron": {
-		"*/5 * * * *": ["ekka_windows.ekka_windows_core.alerts.send_meeting_reminders"],
+		"* * * * *": ["ekka_windows.ekka_windows_core.alerts.send_meeting_reminders"],
 	},
 }
