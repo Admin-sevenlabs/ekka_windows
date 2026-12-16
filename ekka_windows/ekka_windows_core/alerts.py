@@ -167,7 +167,7 @@ def send_meeting_reminders():
 			if minutes is None:
 				continue
 			key = "{0}@{1}".format(minutes, str(row.starts_on)[:16])
-			if key not in done and key not in due and add_to_date(row.starts_on, minutes=-minutes) <= add_to_date(now, minutes=2):
+			if key not in done and key not in due and add_to_date(row.starts_on, minutes=-minutes) <= add_to_date(now, minutes=4):
 				due.append(key)
 		if not due:
 			continue

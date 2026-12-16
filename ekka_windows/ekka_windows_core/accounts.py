@@ -83,10 +83,17 @@ def _lead_of(doc):
 	client_id = doc.get("custom_client_id")
 	if not client_id:
 		return None
-	leads = frappe.get_all(
-		"Lead", filters={"custom_client_id": client_id}, pluck="name", order_by="custom_converted desc, creation desc", limit_page_length=1
-	)
-	return leads[0] if leads else None
+	leads = frappe.get_all("Lead", filters={"custom_client_id": client_id}, fields=["name", "mobile_no"], limit_page_length=20)
+	if len(leads) > 1:
+		# the same Client ID can be on two clients: only the one with the same mobile is taken
+		mobile = _last_ten(doc.get("custom_mobile") or doc.get("contact_mobile"))
+		leads = [lead for lead in leads if mobile and _last_ten(lead.mobile_no) == mobile]
+	return leads[0].name if len(leads) == 1 else None
+
+
+def _last_ten(number):
+	digits = "".join(c for c in str(number or "") if c.isdigit())
+	return digits[-10:] if len(digits) >= 10 else ""
 
 
 def lead_files_to_opportunity(doc, method=None):
