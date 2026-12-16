@@ -759,3 +759,7 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 .ekka-meet-item { display: flex; flex-direction: column; font-size: 13px; }
 .ekka-meet-label { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
 .ekka-meet-sub { padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+/* Stage is picked from a list, never opened as a record */
+.ekka-stage-field .link-field, .frappe-control[data-fieldname="stage"] .link-btn .btn-open { display: none !important; }
+.ekka-stage-select { appearance: auto; }

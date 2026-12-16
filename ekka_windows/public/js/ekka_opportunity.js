@@ -66,14 +66,15 @@ frappe.provide("ekka_windows");
 		const started = frm.doc.custom_zoho_created_on || frm.doc.creation;
 
 		let steps = "";
-		open.forEach(function (s) {
+		// the won stages follow the open ones, so the bar reads in order up to the end
+		open.concat(won).forEach(function (s) {
 			const active = s.stage === current;
 			steps +=
 				'<a href="#" class="ekka-stage-step ekka-stage-go' + (active ? " ekka-active" : "") + '" data-stage="' + esc(s.stage) + '"' +
 				(active ? ' style="background:' + s.colour + ";color:" + text_on(s.colour) + '"' : "") + ">" + esc(s.stage) + "</a>";
 		});
 		let closed = "";
-		if (now && now.category !== "Open") {
+		if (now && now.category === "Lost") {
 			closed =
 				'<span class="ekka-stage-now" style="background:' + now.colour + ";color:" + text_on(now.colour) + '">' + esc(now.stage) + "</span>";
 		} else if (!now && current) {
@@ -117,24 +118,50 @@ frappe.provide("ekka_windows");
 				return value ? esc(format_currency(value, "INR", 2)) : "";
 			};
 			let html =
-				"<table><thead><tr><th>Stage</th><th class=\"ekka-num\">Total Amount</th><th>Probability (%)</th><th class=\"ekka-num\">Expected Revenue</th>" +
+				"<table><thead><tr><th>Stage</th><th class=\"ekka-num\">Total Amount</th><th>Probability (%)</th>" +
 				"<th>Closing Date</th><th>Stage Duration (Calendar Days)</th><th>Modified Time</th><th>Modified By</th></tr></thead><tbody>";
 			rows.forEach(function (row) {
 				const colour = colours[row.stage] || "#e2e6e9";
 				html +=
 					'<tr><td><span class="ekka-stage-pill" style="background:' + colour + ";color:" + text_on(colour) + '">' + esc(row.stage) + "</span></td>" +
-					'<td class="ekka-num">' + money(row.amount) + "</td><td>" + esc(Number(row.probability || 0)) + '</td><td class="ekka-num">' +
-					money(row.expected_revenue) + "</td><td>" + esc(day(row.closing_date)) + "</td><td>" +
+					'<td class="ekka-num">' + money(row.amount) + "</td><td>" + esc(Number(row.probability || 0)) + "</td><td>" + esc(day(row.closing_date)) + "</td><td>" +
 					(row.duration === null || row.duration === undefined ? "" : esc(row.duration)) + "</td><td>" +
 					esc(row.stage_time ? frappe.datetime.str_to_user(row.stage_time) : "") + "</td><td>" + esc(row.changed_by) + "</td></tr>";
 			});
-			if (!rows.length) html += '<tr><td colspan="8" class="ekka-tile-empty">No records found</td></tr>';
+			if (!rows.length) html += '<tr><td colspan="7" class="ekka-tile-empty">No records found</td></tr>';
 			$box.find(".ekka-rep-table").html(html + "</tbody></table>");
 		});
 	};
 
+	// Stage is picked from a list. The plain link field opened the stage record instead of changing it.
+	const stage_choice = function (frm) {
+		const field = frm.fields_dict.sales_stage;
+		const stages = pipeline();
+		if (!field || !field.$wrapper || !field.$input || !stages.length) return;
+		field.$wrapper.addClass("ekka-stage-field");
+		let $pick = field.$wrapper.find("select.ekka-stage-select");
+		if (!$pick.length) {
+			$pick = $('<select class="form-control ekka-stage-select"></select>').insertAfter(field.$wrapper.find(".link-field"));
+			$pick.on("change", function () {
+				const stage = $(this).val();
+				if (frm.is_new()) frm.set_value("sales_stage", stage);
+				else move_to(frm, stage);
+			});
+		}
+		const current = frm.doc.sales_stage || "";
+		let html = stages.some(function (s) { return s.stage === current; }) ? "" : '<option value="' + esc(current) + '">' + esc(current) + "</option>";
+		[["Open", __("Open")], ["Won", __("Closed Won")], ["Lost", __("Closed Lost")]].forEach(function (group) {
+			html += '<optgroup label="' + esc(group[1]) + '">' + stages.filter(function (s) { return s.category === group[0]; }).map(function (s) {
+				return '<option value="' + esc(s.stage) + '">' + esc(s.stage) + "</option>";
+			}).join("") + "</optgroup>";
+		});
+		$pick.html(html).val(current);
+	};
+
 	frappe.ui.form.on("Opportunity", {
+		sales_stage: function (frm) { stage_choice(frm); },
 		refresh: function (frm) {
+			stage_choice(frm);
 			ekka_windows.stage_bar(frm);
 			ekka_windows.stage_history(frm);
 			// the stage decides whether an opportunity is open, won or lost; no separate Close / Reopen

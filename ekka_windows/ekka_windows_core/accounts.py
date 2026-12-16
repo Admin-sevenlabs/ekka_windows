@@ -75,7 +75,7 @@ def _attach(row, to_doctype, to_name):
 
 
 def _lead_of(doc):
-	"""The lead an opportunity came from: linked directly, or the converted lead with the same Client ID."""
+	"""The lead an opportunity came from: linked directly, or the lead with the same Client ID."""
 	if doc.get("opportunity_from") == "Lead" and doc.get("party_name"):
 		return doc.party_name
 	if doc.get("custom_lead"):
@@ -84,7 +84,7 @@ def _lead_of(doc):
 	if not client_id:
 		return None
 	leads = frappe.get_all(
-		"Lead", filters={"custom_client_id": client_id, "custom_converted": 1}, pluck="name", order_by="creation desc", limit_page_length=1
+		"Lead", filters={"custom_client_id": client_id}, pluck="name", order_by="custom_converted desc, creation desc", limit_page_length=1
 	)
 	return leads[0] if leads else None
 
