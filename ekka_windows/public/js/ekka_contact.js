@@ -14,6 +14,15 @@ frappe.provide("ekka_windows");
 	const plain = function (html) {
 		return $("<div>").html(html || "").text().trim();
 	};
+	// a note starts with its writer in bold: the writer goes in the By column, the rest is the note
+	const note_parts = function (n) {
+		const content = n.content || "";
+		const lead_in = /^\s*<p>\s*<b>([^<]*)<\/b>\s*(?:<\/p>|\u2014|-)?/.exec(content);
+		return {
+			by: (lead_in && lead_in[1].trim()) || n.comment_by || n.owner,
+			text: plain(lead_in ? content.slice(lead_in[0].length) : content),
+		};
+	};
 	const open_link = function (doctype, name, label) {
 		return '<a href="#" class="ekka-contact-open" data-doctype="' + esc(doctype) + '" data-name="' + esc(name) + '">' + esc(label || name) + "</a>";
 	};
@@ -55,7 +64,8 @@ frappe.provide("ekka_windows");
 			if (!r.message || frm.doc.name !== name) return;
 			const d = r.message;
 			const notes = (d.notes || []).map(function (n) {
-				return [esc(plain(n.content)), esc(n.comment_by || n.owner), esc(when(n.creation))];
+				const note = note_parts(n);
+				return [esc(note.text), esc(note.by), esc(when(n.creation))];
 			});
 			const opportunities = (d.opportunities || []).map(function (o) {
 				return [open_link("Opportunity", o.name, o.title || o.name), esc(o.custom_client_id), esc(o.sales_stage),
