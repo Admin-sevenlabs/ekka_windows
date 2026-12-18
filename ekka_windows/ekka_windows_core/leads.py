@@ -68,6 +68,13 @@ def before_insert_opportunity(doc, method=None):
 			doc.custom_description = source.get("custom_description")
 		if not doc.get("custom_client_id") and source.get("custom_client_id"):
 			doc.custom_client_id = source.get("custom_client_id")
+		if not doc.get("contact_person"):
+			# the contact made when the lead was converted is the contact person of its opportunities
+			from ekka_windows.ekka_windows_core.contacts import contact_of_lead, contact_values
+
+			contact = contact_of_lead(lead)
+			if contact:
+				doc.update(contact_values(contact))
 	assign_client_id(doc)
 
 

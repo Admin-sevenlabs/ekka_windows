@@ -15,26 +15,67 @@ frappe.provide("ekka_windows");
 		return (frappe.boot && frappe.boot.ekka_pipeline) || [];
 	};
 
+	// the reasons in the order the team is used to; any other reason follows
+	const REASON_ORDER = ["Price", "Lack of response", "Missed Follow Ups", "Future Interest", "Competitor Brands"];
+
+	// A won or lost stage first asks to verify the amount and closing date; a lost stage also asks the reason.
+	const verify_details = function (frm, stage, target, reasons) {
+		const lost = target.category === "Lost";
+		const fields = [
+			{
+				fieldtype: "HTML",
+				options: '<p class="ekka-verify-note">Since <b>Stage IS ' + (lost ? "Closed Lost" : "Closed Won") + "</b>, verify the following details</p>",
+			},
+			{ fieldname: "amount", label: __("Total Amount"), fieldtype: "Currency", options: "INR", default: frm.doc.opportunity_amount },
+			{ fieldname: "closing_date", label: __("Closing Date"), fieldtype: "Date", reqd: 1, default: frm.doc.expected_closing },
+		];
+		if (lost) {
+			const now = ((frm.doc.lost_reasons || [])[0] || {}).lost_reason || "";
+			fields.push({ fieldname: "reason", label: __("Reason For Loss"), fieldtype: "Select", options: [""].concat(reasons).join("\n"), reqd: 1, default: now });
+		}
+		let saved = false;
+		const d = new frappe.ui.Dialog({
+			title: __("Verify Details"),
+			fields: fields,
+			primary_action_label: __("Save"),
+			secondary_action_label: __("Cancel"),
+			secondary_action: function () { d.hide(); },
+			primary_action: function (v) {
+				saved = true;
+				d.hide();
+				const values = { sales_stage: stage, expected_closing: v.closing_date };
+				if (flt(v.amount) !== flt(frm.doc.opportunity_amount)) values.opportunity_amount = flt(v.amount);
+				if (lost) {
+					frm.clear_table("lost_reasons");
+					frm.add_child("lost_reasons", { lost_reason: v.reason });
+					frm.refresh_field("lost_reasons");
+				}
+				frm.set_value(values).then(function () { frm.save(); });
+			},
+		});
+		// closed without saving: the stage stays where it was
+		d.onhide = function () { if (!saved) stage_choice(frm); };
+		d.show();
+	};
+
 	const move_to = function (frm, stage) {
 		if (!stage || stage === frm.doc.sales_stage) return;
 		if (!frm.perm || !frm.perm[0] || !frm.perm[0].write) return;
 		const target = pipeline().filter(function (s) { return s.stage === stage; })[0];
-		frm.set_value("sales_stage", stage).then(function () {
-			// a lost stage first asks for the lost reason; that prompt saves the opportunity itself
-			if (target && target.category === "Lost" && !(frm.doc.lost_reasons || []).length) {
-				frm.trigger("set_as_lost_dialog");
-				setTimeout(function () {
-					const prompt = window.cur_dialog;
-					if (!prompt || !prompt.$wrapper) return;
-					// closing the prompt without a reason puts the stage back
-					prompt.$wrapper.one("hidden.bs.modal", function () {
-						setTimeout(function () { if (frm.is_dirty()) frm.reload_doc(); }, 1500);
-					});
-				}, 600);
-				return;
-			}
-			frm.save();
-		});
+		if (target && target.category === "Won") {
+			verify_details(frm, stage, target, []);
+			return;
+		}
+		if (target && target.category === "Lost") {
+			frappe.db.get_list("Opportunity Lost Reason", { fields: ["name"], limit: 100 }).then(function (rows) {
+				const names = (rows || []).map(function (row) { return row.name; });
+				const known = REASON_ORDER.filter(function (name) { return names.indexOf(name) !== -1; });
+				const others = names.filter(function (name) { return REASON_ORDER.indexOf(name) === -1; }).sort();
+				verify_details(frm, stage, target, known.concat(others));
+			});
+			return;
+		}
+		frm.set_value("sales_stage", stage).then(function () { frm.save(); });
 	};
 
 	const menu_html = function (title, stages, current, side) {
@@ -134,7 +175,7 @@ frappe.provide("ekka_windows");
 	};
 
 	// Stage is picked from a list. The plain link field opened the stage record instead of changing it.
-	const stage_choice = function (frm) {
+	function stage_choice(frm) {
 		const field = frm.fields_dict.sales_stage;
 		const stages = pipeline();
 		if (!field || !field.$wrapper || !field.$input || !stages.length) return;
@@ -156,7 +197,7 @@ frappe.provide("ekka_windows");
 			}).join("") + "</optgroup>";
 		});
 		$pick.html(html).val(current);
-	};
+	}
 
 	frappe.ui.form.on("Opportunity", {
 		sales_stage: function (frm) { stage_choice(frm); },
