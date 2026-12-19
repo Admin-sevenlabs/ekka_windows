@@ -147,18 +147,34 @@ ekka_windows.render_board = function (page) {
 			});
 	};
 
-	const move = function (name, stage) {
+	const move = function (name, stage, verified) {
 		const row = state.rows.find(function (x) {
 			return x.name === name;
 		});
 		if (!row || row.sales_stage === stage) return Promise.resolve();
+		const target = pipeline.filter(function (s) { return s.stage === stage; })[0];
+		// a won or lost stage first asks to verify the amount and closing date, as on the opportunity page
+		if (target && (target.category === "Won" || target.category === "Lost") && !verified && ekka_windows.verify_stage_details) {
+			const now = { amount: row.opportunity_amount, closing_date: row.expected_closing };
+			ekka_windows.verify_stage_details(target.category, now, function (v) {
+				const values = { sales_stage: stage, expected_closing: v.closing_date };
+				if (flt(v.amount) !== flt(row.opportunity_amount)) values.opportunity_amount = flt(v.amount);
+				if (target.category === "Lost") values.lost_reasons = [{ lost_reason: v.reason }];
+				move(name, stage, values);
+			});
+			return Promise.resolve();
+		}
 		const previous = row.sales_stage;
 		row.sales_stage = stage;
+		if (verified) {
+			row.expected_closing = verified.expected_closing;
+			if (verified.opportunity_amount !== undefined) row.opportunity_amount = verified.opportunity_amount;
+		}
 		render();
 		return frappe
 			.call({
 				method: "frappe.client.set_value",
-				args: { doctype: "Opportunity", name: name, fieldname: "sales_stage", value: stage },
+				args: { doctype: "Opportunity", name: name, fieldname: verified || "sales_stage", value: verified ? undefined : stage },
 			})
 			.then(function () {
 				frappe.show_alert({ message: __("Moved to {0}", [stage]), indicator: "green" });
