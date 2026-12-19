@@ -7,16 +7,16 @@ app_license = "mit"
 required_apps = ["frappe/erpnext"]
 
 # Desk assets (loaded on every desk page)
-app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=21"
+app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=22"
 app_include_js = [
-	"/assets/ekka_windows/js/ekka_board.js?v=21",
-	"/assets/ekka_windows/js/ekka_analytics.js?v=21",
-	"/assets/ekka_windows/js/ekka_opportunity.js?v=21",
-	"/assets/ekka_windows/js/ekka_project.js?v=21",
-	"/assets/ekka_windows/js/ekka_account.js?v=21",
-	"/assets/ekka_windows/js/ekka_lead.js?v=21",
-	"/assets/ekka_windows/js/ekka_alerts.js?v=21",
-	"/assets/ekka_windows/js/ekka_contact.js?v=21",
+	"/assets/ekka_windows/js/ekka_board.js?v=22",
+	"/assets/ekka_windows/js/ekka_analytics.js?v=22",
+	"/assets/ekka_windows/js/ekka_opportunity.js?v=22",
+	"/assets/ekka_windows/js/ekka_project.js?v=22",
+	"/assets/ekka_windows/js/ekka_account.js?v=22",
+	"/assets/ekka_windows/js/ekka_lead.js?v=22",
+	"/assets/ekka_windows/js/ekka_alerts.js?v=22",
+	"/assets/ekka_windows/js/ekka_contact.js?v=22",
 ]
 
 # The pipeline definition is sent to the browser once, at login

@@ -15,15 +15,16 @@ ekka_windows.render_board = function (page) {
 	const esc = frappe.utils.escape_html;
 	const $main = $(page.main || page.body || page).empty();
 
-	const state = { category: "Open", mine: false, rows: [], shown: {} };
+	// every stage is on the board from the start, so a card can be taken straight to a won or lost stage
+	const state = { category: "All", mine: false, rows: [], shown: {} };
 
 	const $toolbar = $('<div class="ekka-board-toolbar"></div>').appendTo($main);
 	const $category = $(
 		'<select class="form-control input-sm" style="width:auto">' +
+			'<option value="All">All stages</option>' +
 			'<option value="Open">Open stages</option>' +
 			'<option value="Won">Won stages</option>' +
 			'<option value="Lost">Closed Lost</option>' +
-			'<option value="All">All stages</option>' +
 			"</select>"
 	).appendTo($toolbar);
 	const $mine = $(
