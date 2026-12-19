@@ -206,6 +206,13 @@ ekka_windows.render_board = function (page) {
 		$board.find(".ekka-drop-target").not(this).removeClass("ekka-drop-target");
 		$(this).addClass("ekka-drop-target");
 	});
+	// stages off screen: the board scrolls sideways while a card is held near its left or right edge
+	$board.on("dragover", function (e) {
+		const box = $board[0].getBoundingClientRect();
+		const x = e.originalEvent.clientX;
+		if (x > box.right - 90) $board[0].scrollLeft += 28;
+		else if (x < box.left + 90) $board[0].scrollLeft -= 28;
+	});
 	$board.on("drop", ".ekka-board-col", function (e) {
 		e.preventDefault();
 		$(this).removeClass("ekka-drop-target");

@@ -98,8 +98,9 @@ img[src*="frappe-framework-logo"] {
 	gap: 12px;
 	overflow-x: auto;
 	padding: 2px 4px 16px;
-	align-items: flex-start;
-	min-height: 60vh;
+	/* every column is as tall as the board, so a card can be dropped anywhere under a stage */
+	align-items: stretch;
+	min-height: calc(100vh - 210px);
 }
 .ekka-board-col {
 	flex: 0 0 270px;
