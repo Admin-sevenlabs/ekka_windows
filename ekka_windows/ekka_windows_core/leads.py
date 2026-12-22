@@ -82,6 +82,11 @@ def validate_contact_mobile(doc, method=None):
 		if not mobile:
 			_refuse_mobile()
 		row.phone = mobile
+		# the contact's own mobile and phone follow the cleaned number
+		if row.get("is_primary_mobile_no"):
+			doc.mobile_no = mobile
+		if row.get("is_primary_phone"):
+			doc.phone = mobile
 
 
 def before_insert_opportunity(doc, method=None):
