@@ -24,7 +24,10 @@ boot_session = "ekka_windows.ekka_windows_core.pipeline.boot_session"
 
 doc_events = {
 	"Opportunity": {
-		"validate": "ekka_windows.ekka_windows_core.pipeline.apply_stage_rules",
+		"validate": [
+			"ekka_windows.ekka_windows_core.leads.validate_opportunity_mobile",
+			"ekka_windows.ekka_windows_core.pipeline.apply_stage_rules",
+		],
 		"before_insert": "ekka_windows.ekka_windows_core.leads.before_insert_opportunity",
 		"after_insert": [
 			"ekka_windows.ekka_windows_core.accounts.lead_files_to_opportunity",
@@ -35,6 +38,9 @@ doc_events = {
 			"ekka_windows.ekka_windows_core.alerts.stage_alert",
 		],
 		"on_trash": "ekka_windows.ekka_windows_core.stage_history.remove_history",
+	},
+	"Contact": {
+		"validate": "ekka_windows.ekka_windows_core.leads.validate_contact_mobile",
 	},
 	"Customer": {
 		"validate": "ekka_windows.ekka_windows_core.accounts.sync_category",

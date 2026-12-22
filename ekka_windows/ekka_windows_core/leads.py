@@ -54,6 +54,36 @@ def validate_lead(doc, method=None):
 			frappe.throw(_("Lead Status {0} is not used any more. Use Convert to make an opportunity.").format(frappe.bold(status)))
 
 
+def _refuse_mobile():
+	frappe.throw(_("Mobile must be a valid 10-digit number."), title=_("Check the mobile number"))
+
+
+def validate_opportunity_mobile(doc, method=None):
+	"""A new or changed mobile on an opportunity must be a 10-digit number; older numbers stay as they are."""
+	if _from_earlier_crm(doc) and doc.is_new():
+		return
+	if doc.get("custom_mobile") and (doc.is_new() or doc.has_value_changed("custom_mobile")):
+		mobile = clean_mobile(doc.custom_mobile)
+		if not mobile:
+			_refuse_mobile()
+		doc.custom_mobile = mobile
+
+
+def validate_contact_mobile(doc, method=None):
+	"""A new or changed number on a contact must be a 10-digit number; older numbers stay as they are."""
+	if frappe.flags.in_import or frappe.flags.in_migrate or (doc.get("custom_zoho_id") and doc.is_new()):
+		return
+	before = doc.get_doc_before_save()
+	earlier = {row.phone for row in (before.get("phone_nos") if before else None) or []}
+	for row in doc.get("phone_nos") or []:
+		if not row.phone or row.phone in earlier:
+			continue
+		mobile = clean_mobile(row.phone)
+		if not mobile:
+			_refuse_mobile()
+		row.phone = mobile
+
+
 def before_insert_opportunity(doc, method=None):
 	"""A new opportunity takes the Client ID and description of its lead, or gets its own Client ID."""
 	from ekka_windows.ekka_windows_core.accounts import _lead_of
