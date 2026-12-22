@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, escape_html, flt, format_datetime, get_datetime, now_datetime
 
-from ekka_windows.ekka_windows_core.pipeline import _RULES
+from ekka_windows.ekka_windows_core.pipeline import stage_rules
 
 QUOTATION_STAGES = (
 	"Quotation Correction Stage", "Quotation Under Preparation", "Quotation Completed",
@@ -107,7 +107,7 @@ def stage_alert(doc, method=None):
 			group = _("Quotation")
 		elif stage in PRODUCTION_STAGES:
 			group = _("Production")
-		elif _RULES.get(stage, (0, ""))[1] == "Won":
+		elif stage_rules().get(stage, (0, ""))[1] == "Won":
 			group = _("Won")
 		else:
 			return

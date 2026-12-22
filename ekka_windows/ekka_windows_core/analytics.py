@@ -15,21 +15,37 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, now_datetime
 
-from ekka_windows.ekka_windows_core.pipeline import PIPELINE
+from ekka_windows.ekka_windows_core.pipeline import get_pipeline, stages_in
 
 ALLOWED_ROLES = {"Sales User", "Sales Manager", "System Manager"}
 WEEK_STARTS_ON_SUNDAY = True
 EMPTY_LABEL = "None"
 
-_STAGE_ORDER = {stage: index for index, (stage, _p, _c, _colour) in enumerate(PIPELINE)}
-_STAGE_COLOUR = {stage: colour for stage, _p, _c, colour in PIPELINE}
-# open stages that are kept on older records but are no longer part of the pipeline
 EXTRA_OPEN_STAGES = ["Unorganised Leads"]
-_STAGES_BY_CATEGORY = {
-	"Open": [stage for stage, _p, category, _colour in PIPELINE if category == "Open"] + EXTRA_OPEN_STAGES,
-	"Closed Won": [stage for stage, _p, category, _colour in PIPELINE if category == "Won"],
-	"Closed Lost": [stage for stage, _p, category, _colour in PIPELINE if category == "Lost"],
-}
+
+
+def stage_order():
+	return {stage: index for index, (stage, _p, _c, _colour) in enumerate(get_pipeline())}
+
+
+def stage_colours():
+	return {stage: colour for stage, _p, _c, colour in get_pipeline()}
+
+
+def stage_names():
+	return [stage for stage, _p, _c, _colour in get_pipeline()]
+
+
+def stages_by_category(category):
+	if category == "Open":
+		return stages_in("Open") + EXTRA_OPEN_STAGES
+	if category == "Closed Won":
+		return stages_in("Won")
+	if category == "Closed Lost":
+		return stages_in("Lost")
+	return None
+
+
 DEFAULT_PIPELINE = "Standard (Standard)"
 
 
@@ -264,7 +280,7 @@ class Query:
 		if isinstance(value, str) and value.startswith("${CATEGORY."):
 			category = value[len("${CATEGORY.") : -1]
 			negate = comparator == "not_equal"
-			stages = _STAGES_BY_CATEGORY.get(category)
+			stages = stages_by_category(category)
 			if stages is None:
 				raise NotAvailable("stage category " + category)
 			return "{0} {1} {2}".format(sql, "NOT IN" if negate else "IN", self.in_list(stages))
@@ -322,7 +338,8 @@ def _sort_groups(groups, dimension, by_value):
 	elif by_value:
 		groups.sort(key=lambda g: -(g["values"][0] or 0))
 	elif kind == "stage":
-		groups.sort(key=lambda g: (_STAGE_ORDER.get(g["key"], 999), g["label"]))
+		order_of = stage_order()
+		groups.sort(key=lambda g: (order_of.get(g["key"], 999), g["label"]))
 	else:
 		groups.sort(key=lambda g: (g["key"] in (None, ""), (g["label"] or "").lower()))
 
@@ -445,7 +462,7 @@ def _run_component(component, now):
 				label = key if key not in (None, "") else EMPTY_LABEL
 			group = {"key": key, "label": label, "values": node["values"]}
 			if dimension["kind"] == "stage":
-				group["colour"] = _STAGE_COLOUR.get(key)
+				group["colour"] = stage_colours().get(key)
 			children = finish(node["children"], depth + 1)
 			if children:
 				group["children"] = children
@@ -638,8 +655,8 @@ def run_report(name):
 	order = []
 	if group_field:
 		if group_field == "Stage":
-			order.append("FIELD(t.sales_stage, " + ", ".join(["%s"] * len(PIPELINE)) + ")")
-			order_params = [stage for stage, _p, _c, _colour in PIPELINE]
+			order_params = stage_names()
+			order.append("FIELD(t.sales_stage, " + ", ".join(["%s"] * len(order_params)) + ")")
 		else:
 			order.append("{0} IS NULL, {0}".format(fields[group_field]["sql"]))
 			order_params = []

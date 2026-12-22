@@ -426,8 +426,8 @@ def _run_custom_report(definition, limit=MAX_REPORT_ROWS):
 	order_params = []
 	if group:
 		if fields[group].get("stage"):
-			order.append("FIELD({0}, {1})".format(fields[group]["sql"], ", ".join(["%s"] * len(core.PIPELINE))))
-			order_params = [stage for stage, _p, _c, _colour in core.PIPELINE]
+			order_params = core.stage_names()
+			order.append("FIELD({0}, {1})".format(fields[group]["sql"], ", ".join(["%s"] * len(order_params))))
 			# stages outside the pipeline come first, each kept together
 			order.append(fields[group]["sql"])
 		else:
@@ -629,13 +629,14 @@ def _run_custom_component(component, now):
 			label = str(key) if key is not None else core.EMPTY_LABEL
 		group = {"key": key, "label": label, "values": [value]}
 		if kind == "stage":
-			group["colour"] = core._STAGE_COLOUR.get(key)
+			group["colour"] = core.stage_colours().get(key)
 		groups.append(group)
 	if kind == "month":
 		groups.sort(key=lambda g: g["key"] or "")
 		groups = groups[-MAX_GROUPS:]
 	elif kind == "stage":
-		groups.sort(key=lambda g: (core._STAGE_ORDER.get(g["key"], 999), g["label"]))
+		order_of = core.stage_order()
+		groups.sort(key=lambda g: (order_of.get(g["key"], 999), g["label"]))
 	else:
 		groups.sort(key=lambda g: -(g["values"][0] or 0))
 		groups = groups[:MAX_GROUPS]

@@ -1,11 +1,24 @@
 """The Ekka sales pipeline: stage order, probability, category and colour.
 
-Category is "Open", "Won" or "Lost". This is the single definition used by the
-server-side stage rule and by the Opportunity Board in the browser.
+The pipeline is kept in the Sales Stage list (Setup > Sales Stages): each stage
+carries its probability, its type ("Open", "Won" or "Lost"), its colour and its
+place in the order. Stages can be added, changed or removed there, and the
+stage rule, the Opportunity Board, the stage bar and the reports follow.
+
+A stage with no type is not part of the pipeline (older values kept on
+historical records).
 """
 
-# (stage, probability %, category, colour)
-PIPELINE = [
+import frappe
+from frappe.utils import flt
+
+CATEGORIES = ("Open", "Won", "Lost")
+DEFAULT_COLOUR = "#e2e6e9"
+_CACHE_KEY = "ekka_pipeline_stages"
+
+# The pipeline the site started with: (stage, probability %, category, colour).
+# Used once to fill the Sales Stage list, and as a fallback before that.
+STARTING_PIPELINE = [
 	("Client Discussion & Pre survey", 20, "Open", "#25b52a"),
 	("Review & Requirement Gathering", 10, "Open", "#af38fa"),
 	("Quotation Correction Stage", 45, "Open", "#f6c1ff"),
@@ -34,16 +47,143 @@ PIPELINE = [
 	("Dispatch Closed (Venture)", 95, "Open", "#f27e22"),
 ]
 
-_RULES = {stage: (probability, category) for stage, probability, category, _colour in PIPELINE}
-
 _STATUS_FOR_CATEGORY = {"Open": "Open", "Won": "Closed", "Lost": "Lost"}
+
+STAGE_FIELDS = {
+	"Sales Stage": [
+		{
+			"fieldname": "custom_probability",
+			"label": "Probability (%)",
+			"fieldtype": "Percent",
+			"insert_after": "stage_name",
+			"in_list_view": 1,
+		},
+		{
+			"fieldname": "custom_category",
+			"label": "Stage Type",
+			"fieldtype": "Select",
+			"options": "\nOpen\nWon\nLost",
+			"default": "Open",
+			"insert_after": "custom_probability",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"description": "Open, Won or Lost. Leave empty to keep the stage out of the pipeline.",
+		},
+		{
+			"fieldname": "custom_sequence",
+			"label": "Order",
+			"fieldtype": "Int",
+			"insert_after": "custom_category",
+			"in_list_view": 1,
+			"description": "Place of the stage on the stage bar and the board (1 comes first).",
+		},
+		{
+			"fieldname": "custom_colour",
+			"label": "Colour",
+			"fieldtype": "Color",
+			"insert_after": "custom_sequence",
+		},
+	]
+}
+
+
+def get_pipeline():
+	"""The pipeline as a list of (stage, probability, category, colour), in order."""
+	cached = frappe.cache().get_value(_CACHE_KEY)
+	if cached:
+		return [tuple(row) for row in cached]
+
+	rows = []
+	try:
+		if frappe.get_meta("Sales Stage").has_field("custom_category"):
+			rows = frappe.get_all(
+				"Sales Stage",
+				filters={"custom_category": ["in", CATEGORIES]},
+				fields=["name", "custom_probability", "custom_category", "custom_colour", "custom_sequence"],
+				order_by="custom_sequence asc, creation asc",
+				limit_page_length=0,
+			)
+	except Exception:
+		rows = []
+
+	if rows:
+		pipeline = [
+			(row.name, _number(row.custom_probability), row.custom_category, row.custom_colour or DEFAULT_COLOUR)
+			for row in rows
+		]
+	else:
+		pipeline = list(STARTING_PIPELINE)
+
+	frappe.cache().set_value(_CACHE_KEY, pipeline)
+	return pipeline
+
+
+def _number(value):
+	value = flt(value)
+	return int(value) if value == int(value) else value
+
+
+def stage_rules():
+	"""{stage: (probability, category)}"""
+	return {stage: (probability, category) for stage, probability, category, _colour in get_pipeline()}
+
+
+def stages_in(category):
+	return [stage for stage, _p, stage_category, _colour in get_pipeline() if stage_category == category]
+
+
+def clear_cache(doc=None, method=None, *args, **kwargs):
+	frappe.cache().delete_value(_CACHE_KEY)
+
+
+def stage_renamed(doc, method=None, old=None, new=None, merge=False):
+	"""Stage history keeps the stage as text, so it follows a renamed stage."""
+	clear_cache()
+	if old and new and old != new:
+		frappe.db.sql("update `tabOpportunity Stage History` set stage = %s where stage = %s", (new, old))
+
+
+def validate_stage(doc, method=None):
+	if doc.get("custom_category") and flt(doc.get("custom_probability")) > 100:
+		frappe.throw(frappe._("Probability cannot be more than 100."))
+
+
+def setup_stages():
+	"""Add the pipeline fields to Sales Stage and fill them once from the starting pipeline."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(STAGE_FIELDS, update=True)
+	frappe.clear_cache(doctype="Sales Stage")
+
+	if frappe.db.count("Sales Stage", {"custom_sequence": [">", 0]}):
+		clear_cache()
+		return
+
+	for index, (stage, probability, category, colour) in enumerate(STARTING_PIPELINE):
+		if frappe.db.exists("Sales Stage", stage):
+			frappe.db.set_value(
+				"Sales Stage",
+				stage,
+				{
+					"custom_probability": probability,
+					"custom_category": category,
+					"custom_colour": colour,
+					"custom_sequence": (index + 1) * 10,
+				},
+				update_modified=False,
+			)
+	# stages that were never part of the pipeline stay out of it
+	names = [row[0] for row in STARTING_PIPELINE]
+	for name in frappe.get_all("Sales Stage", filters={"name": ["not in", names]}, pluck="name"):
+		frappe.db.set_value("Sales Stage", name, "custom_category", "", update_modified=False)
+	clear_cache()
 
 
 def boot_session(bootinfo):
 	"""Send the pipeline to the browser so the board and the server agree."""
 	bootinfo.ekka_pipeline = [
 		{"stage": stage, "probability": probability, "category": category, "colour": colour}
-		for stage, probability, category, colour in PIPELINE
+		for stage, probability, category, colour in get_pipeline()
 	]
 
 
@@ -53,7 +193,7 @@ def apply_stage_rules(doc, method=None):
 	Stages that are not part of the pipeline (older values kept on historical
 	records) keep their probability and status.
 	"""
-	rule = _RULES.get(doc.get("sales_stage"))
+	rule = stage_rules().get(doc.get("sales_stage"))
 	if rule and (doc.is_new() or doc.has_value_changed("sales_stage")):
 		probability, category = rule
 		doc.probability = probability

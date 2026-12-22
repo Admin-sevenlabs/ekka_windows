@@ -23,6 +23,9 @@ app_include_js = [
 # The pipeline definition is sent to the browser once, at login
 boot_session = "ekka_windows.ekka_windows_core.pipeline.boot_session"
 
+# The pipeline lives in the Sales Stage list; its fields are added on migrate
+after_migrate = ["ekka_windows.ekka_windows_core.pipeline.setup_stages"]
+
 doc_events = {
 	"Opportunity": {
 		"validate": [
@@ -40,6 +43,12 @@ doc_events = {
 			"ekka_windows.ekka_windows_core.alerts.stage_alert",
 		],
 		"on_trash": "ekka_windows.ekka_windows_core.stage_history.remove_history",
+	},
+	"Sales Stage": {
+		"validate": "ekka_windows.ekka_windows_core.pipeline.validate_stage",
+		"on_update": "ekka_windows.ekka_windows_core.pipeline.clear_cache",
+		"on_trash": "ekka_windows.ekka_windows_core.pipeline.clear_cache",
+		"after_rename": "ekka_windows.ekka_windows_core.pipeline.stage_renamed",
 	},
 	"Contact": {
 		"validate": "ekka_windows.ekka_windows_core.leads.validate_contact_mobile",
