@@ -764,3 +764,17 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 /* Stage is picked from a list, never opened as a record */
 .ekka-stage-field .link-field, .frappe-control[data-fieldname="stage"] .link-btn .btn-open { display: none !important; }
 .ekka-stage-select { appearance: auto; }
+
+/* Meeting reminder that stays on screen until answered */
+.ekka-reminder-dialog .modal-header {
+	background: #c9630a;
+}
+.ekka-reminder-dialog .modal-header .modal-title,
+.ekka-reminder-dialog .modal-header .btn-modal-close {
+	color: #fff;
+}
+.ekka-reminder-text {
+	font-size: 15px;
+	font-weight: 600;
+	padding: 6px 0;
+}

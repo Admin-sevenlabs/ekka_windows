@@ -70,16 +70,16 @@ def _enabled(users):
 	return set(frappe.get_all("User", filters={"name": ["in", list(users)], "enabled": 1}, pluck="name"))
 
 
-def _pop(user, title, message, doctype, name, colour="blue"):
+def _pop(user, title, message, doctype, name, colour="blue", kind=None):
 	frappe.publish_realtime(
 		"ekka_alert",
-		{"title": title, "message": message, "doctype": doctype, "name": name, "colour": colour},
+		{"title": title, "message": message, "doctype": doctype, "name": name, "colour": colour, "kind": kind},
 		user=user,
 		after_commit=True,
 	)
 
 
-def _tell(users, title, message, doctype, name, colour="blue"):
+def _tell(users, title, message, doctype, name, colour="blue", kind=None):
 	for user in users:
 		frappe.get_doc({
 			"doctype": "Notification Log",
@@ -90,7 +90,7 @@ def _tell(users, title, message, doctype, name, colour="blue"):
 			"document_type": doctype,
 			"document_name": name,
 		}).insert(ignore_permissions=True)
-		_pop(user, title, message, doctype, name, colour)
+		_pop(user, title, message, doctype, name, colour, kind)
 
 
 # ---------------------------------------------------------------- opportunity stages
@@ -178,7 +178,8 @@ def send_meeting_reminders():
 			message = "{0}, {1}".format(doc.subject, format_datetime(doc.starts_on, "dd-MM-yyyy hh:mm a"))
 			if row.location:
 				message += ", " + row.location
-			_tell(_meeting_users(doc), _("Meeting reminder"), message, "Event", row.name, "orange")
+			# shown as an alarm that stays on screen until the user answers it
+			_tell(_meeting_users(doc), _("Meeting reminder"), message, "Event", row.name, "orange", kind="reminder")
 			sent += 1
 		except Exception:
 			frappe.log_error(title="Ekka: meeting reminder", message=frappe.get_traceback())
@@ -206,3 +207,55 @@ def check_in(event, latitude, longitude):
 	doc.db_set(values)
 	doc.add_comment("Info", _("checked in at {0}, {1}").format(latitude, longitude))
 	return {"time": str(values["custom_check_in_time"]), "by": values["custom_check_in_by"]}
+
+
+# ---------------------------------------------------------------- assignment
+
+ASSIGNABLE = ("Lead", "Opportunity")
+
+
+def _assign(doctype, name, user, by=None):
+	"""One to-do for the user on the record, as the right panel makes it. In-app alert only, no email."""
+	if frappe.db.exists("ToDo", {"reference_type": doctype, "reference_name": name, "allocated_to": user, "status": "Open"}):
+		return False
+	title = frappe.db.get_value(doctype, name, "title") or name
+	frappe.get_doc({
+		"doctype": "ToDo",
+		"allocated_to": user,
+		"reference_type": doctype,
+		"reference_name": name,
+		"description": title,
+		"priority": "Medium",
+		"status": "Open",
+		"date": frappe.utils.nowdate(),
+		"assigned_by": by or frappe.session.user,
+	}).insert(ignore_permissions=True)
+	if not frappe.has_permission(doctype, "read", name, user=user):
+		frappe.share.add(doctype, name, user, read=1, write=1, flags={"ignore_share_permission": True})
+	if user != frappe.session.user and not _muted():
+		_tell({user}, _("Assigned to you"), "{0}: {1}".format(_(doctype), title), doctype, name)
+	return True
+
+
+@frappe.whitelist(methods=["POST"])
+def assign(doctype, name, user):
+	"""Assign a lead or opportunity from its form when nobody is assigned yet."""
+	if doctype not in ASSIGNABLE:
+		frappe.throw(_("Not allowed"), frappe.PermissionError)
+	frappe.has_permission(doctype, "write", name, throw=True)
+	if not frappe.db.get_value("User", {"name": user, "enabled": 1, "user_type": "System User"}):
+		frappe.throw(_("Choose an active user."))
+	_assign(doctype, name, user)
+	return sorted(_assigned(frappe._dict(doctype=doctype, name=name)))
+
+
+def carry_assignees(doc, method=None):
+	"""An opportunity made from a lead starts with the people assigned to that lead."""
+	try:
+		if doc.get("opportunity_from") != "Lead" or not doc.get("party_name") or doc.get("custom_zoho_id"):
+			return
+		for user in _enabled(_assigned(frappe._dict(doctype="Lead", name=doc.party_name))):
+			_assign("Opportunity", doc.name, user)
+	except Exception:
+		frappe.log_error(title="Ekka: carry assignees", message=frappe.get_traceback())
+

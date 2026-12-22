@@ -7,16 +7,17 @@ app_license = "mit"
 required_apps = ["frappe/erpnext"]
 
 # Desk assets (loaded on every desk page)
-app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=22"
+app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=23"
 app_include_js = [
-	"/assets/ekka_windows/js/ekka_board.js?v=22",
-	"/assets/ekka_windows/js/ekka_analytics.js?v=22",
-	"/assets/ekka_windows/js/ekka_opportunity.js?v=22",
-	"/assets/ekka_windows/js/ekka_project.js?v=22",
-	"/assets/ekka_windows/js/ekka_account.js?v=22",
-	"/assets/ekka_windows/js/ekka_lead.js?v=22",
-	"/assets/ekka_windows/js/ekka_alerts.js?v=22",
-	"/assets/ekka_windows/js/ekka_contact.js?v=22",
+	"/assets/ekka_windows/js/ekka_board.js?v=23",
+	"/assets/ekka_windows/js/ekka_analytics.js?v=23",
+	"/assets/ekka_windows/js/ekka_opportunity.js?v=23",
+	"/assets/ekka_windows/js/ekka_project.js?v=23",
+	"/assets/ekka_windows/js/ekka_account.js?v=23",
+	"/assets/ekka_windows/js/ekka_lead.js?v=23",
+	"/assets/ekka_windows/js/ekka_alerts.js?v=23",
+	"/assets/ekka_windows/js/ekka_contact.js?v=23",
+	"/assets/ekka_windows/js/ekka_assign.js?v=23",
 ]
 
 # The pipeline definition is sent to the browser once, at login
@@ -32,6 +33,7 @@ doc_events = {
 		"after_insert": [
 			"ekka_windows.ekka_windows_core.accounts.lead_files_to_opportunity",
 			"ekka_windows.ekka_windows_core.leads.mark_lead_converted",
+			"ekka_windows.ekka_windows_core.alerts.carry_assignees",
 		],
 		"on_update": [
 			"ekka_windows.ekka_windows_core.stage_history.record_stage",
