@@ -22,6 +22,8 @@ app_include_js = [
 
 # The pipeline definition is sent to the browser once, at login
 boot_session = "ekka_windows.ekka_windows_core.pipeline.boot_session"
+# ...and again on every page load, so a changed stage shows after a reload
+extend_bootinfo = "ekka_windows.ekka_windows_core.pipeline.boot_session"
 
 # The pipeline lives in the Sales Stage list; its fields are added on migrate
 after_migrate = ["ekka_windows.ekka_windows_core.pipeline.setup_stages"]

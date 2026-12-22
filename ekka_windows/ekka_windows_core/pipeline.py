@@ -134,6 +134,11 @@ def stages_in(category):
 
 def clear_cache(doc=None, method=None, *args, **kwargs):
 	frappe.cache().delete_value(_CACHE_KEY)
+	# the browser keeps the pipeline it was given at login; drop that copy for everyone
+	try:
+		frappe.cache().delete_value("bootinfo")
+	except Exception:
+		pass
 
 
 def stage_renamed(doc, method=None, old=None, new=None, merge=False):
@@ -179,8 +184,10 @@ def setup_stages():
 	clear_cache()
 
 
-def boot_session(bootinfo):
+def boot_session(bootinfo=None, **kwargs):
 	"""Send the pipeline to the browser so the board and the server agree."""
+	if bootinfo is None:
+		return
 	bootinfo.ekka_pipeline = [
 		{"stage": stage, "probability": probability, "category": category, "colour": colour}
 		for stage, probability, category, colour in get_pipeline()
