@@ -9,7 +9,6 @@ PIPELINE = [
 	("Client Discussion & Pre survey", 20, "Open", "#25b52a"),
 	("Review & Requirement Gathering", 10, "Open", "#af38fa"),
 	("Quotation Correction Stage", 45, "Open", "#f6c1ff"),
-	("Measurement Under Review", 40, "Open", "#af38fa"),
 	("Quotation Under Preparation", 50, "Open", "#f6c1ff"),
 	("Quotation Completed", 55, "Open", "#af38fa"),
 	("Quote Submit to Client", 50, "Open", "#fd8989"),
