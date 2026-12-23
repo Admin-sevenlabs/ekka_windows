@@ -207,7 +207,41 @@ frappe.provide("ekka_windows");
 		$pick.html(html).val(current);
 	}
 
+	// Connections: the lead, account and contact this opportunity comes from.
+	// A card with nothing behind it is hidden; a card opens its record; nothing is created from here.
+	const source_cards = function (frm) {
+		if (!frm.dashboard || !frm.dashboard.links_area) return;
+		const $area = frm.dashboard.links_area.body;
+		const found = (frm.dashboard.internal_links_found || []);
+		let shown = 0;
+		$area.addClass("ekka-source-cards");
+		$area.find(".document-link").each(function () {
+			const $card = $(this);
+			const doctype = $card.attr("data-doctype");
+			const row = found.filter(function (f) { return f.doctype === doctype; })[0];
+			const names = (row && row.names) || [];
+			$card.toggle(names.length > 0);
+			if (!names.length) return;
+			shown += 1;
+			if (doctype === "Customer") {
+				$card.find(".badge-link").contents().filter(function () { return this.nodeType === 3 && $.trim(this.nodeValue); }).first().replaceWith(__("Account"));
+			}
+			$card.find(".badge-link, .count").off("click").on("click", function (e) {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				if (names.length === 1) {
+					frappe.set_route("Form", doctype, names[0]);
+				} else {
+					frappe.route_options = { name: ["in", names] };
+					frappe.set_route("List", doctype, "List");
+				}
+			});
+		});
+		$area.closest(".form-links").toggle(shown > 0);
+	};
+
 	frappe.ui.form.on("Opportunity", {
+		dashboard_update: function (frm) { source_cards(frm); },
 		sales_stage: function (frm) { stage_choice(frm); },
 		refresh: function (frm) {
 			stage_choice(frm);
