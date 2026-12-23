@@ -90,26 +90,67 @@ def _tell(users, title, message, doctype, name, colour="blue", kind=None):
 
 # ---------------------------------------------------------------- opportunity stages
 
+_QUIET_FIELDS = {"sales_stage", "probability", "status", "custom_expected_revenue"}
+_QUIET_TYPES = {
+	"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Table", "Table MultiSelect",
+	"Heading", "Fold", "Image",
+}
+_NUMBER_TYPES = {"Currency", "Float", "Int", "Percent", "Check"}
+
+
+def _changed_labels(doc, before):
+	"""Labels of the fields a person changed on this save."""
+	labels = []
+	for df in doc.meta.fields:
+		if df.fieldtype in _QUIET_TYPES or df.fieldname in _QUIET_FIELDS or df.hidden or df.read_only:
+			continue
+		old, new = before.get(df.fieldname), doc.get(df.fieldname)
+		if df.fieldtype in _NUMBER_TYPES:
+			same = flt(old) == flt(new)
+		else:
+			same = str(old or "").strip() == str(new or "").strip()
+		if not same and df.label and df.label not in labels:
+			labels.append(df.label)
+	return labels
+
+
 def stage_alert(doc, method=None):
-	"""Quotation, won and production stages are announced. Never stops the save itself."""
+	"""Tell the people on an opportunity when someone else changes it.
+
+	The creator, the owner and everyone it is assigned to hear about every change.
+	Sales managers also hear about quotation, production and won stages.
+	Never stops the save itself.
+	"""
 	try:
 		if _muted() or doc.get("custom_zoho_id") and frappe.flags.ekka_sync:
 			return
-		if not doc.get_doc_before_save() or not doc.has_value_changed("sales_stage"):
+		before = doc.get_doc_before_save()
+		if not before:
 			return
-		stage = doc.get("sales_stage")
-		group = alert_group(stage)
-		if not group:
-			return
-		group = _(group)
-		users = _assigned(doc) | {doc.get("opportunity_owner"), doc.owner} | _users_named(doc.get("custom_lead_assigned_to"))
-		users |= set(frappe.get_all("Has Role", filters={"role": "Sales Manager", "parenttype": "User"}, pluck="parent"))
 		me = frappe.session.user
 		by = frappe.db.get_value("User", me, "full_name") or me
 		client = " ({0})".format(doc.custom_client_id) if doc.get("custom_client_id") else ""
-		message = _("{0}{1} moved to {2} by {3}").format(doc.get("title") or doc.name, client, stage, by)
-		_tell(_enabled(users) - {me}, group, message, "Opportunity", doc.name, "green")
-		_pop(me, group, message, "Opportunity", doc.name, "green")
+		what = "{0}{1}".format(doc.get("title") or doc.name, client)
+		users = _assigned(doc) | {doc.get("opportunity_owner"), doc.owner} | _users_named(doc.get("custom_lead_assigned_to"))
+
+		if doc.has_value_changed("sales_stage"):
+			stage = doc.get("sales_stage")
+			group = alert_group(stage)
+			message = _("{0} moved to {1} by {2}").format(what, stage, by)
+			if group:
+				users |= set(frappe.get_all("Has Role", filters={"role": "Sales Manager", "parenttype": "User"}, pluck="parent"))
+				_pop(me, _(group), message, "Opportunity", doc.name, "green")
+			_tell(_enabled(users) - {me}, _(group or "Opportunity"), message, "Opportunity", doc.name, "green")
+			return
+
+		labels = _changed_labels(doc, before)
+		if not labels:
+			return
+		shown = ", ".join(labels[:4])
+		if len(labels) > 4:
+			shown += _(" and {0} more").format(len(labels) - 4)
+		message = _("{0} changed by {1}: {2}").format(what, by, shown)
+		_tell(_enabled(users) - {me}, _("Opportunity"), message, "Opportunity", doc.name, "blue")
 	except Exception:
 		frappe.log_error(title="Ekka: stage alert", message=frappe.get_traceback())
 
