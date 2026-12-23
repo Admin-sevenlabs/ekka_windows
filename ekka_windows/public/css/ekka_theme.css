@@ -778,3 +778,62 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 	font-weight: 600;
 	padding: 6px 0;
 }
+
+/* ---------------------------------------------------------------- phones and tablets */
+
+/* Phone: the closed side menu must not cover the page */
+@media (max-width: 767.98px) {
+	.body-sidebar-container:not(.expanded) .body-sidebar,
+	.body-sidebar-container:not(.expanded) .body-sidebar .standard-items-band {
+		background: none !important;
+	}
+	/* stage bar: the won and lost buttons go under the stages */
+	.ekka-stage-row { flex-wrap: wrap; }
+	.ekka-stage-steps { min-width: calc(100% - 76px); }
+	.ekka-stage-bar { margin: 8px 8px 4px; padding: 8px 10px; }
+}
+
+/* Phone: the menu opens as a white sheet, so it needs dark text */
+.body-sidebar.desk-mobile-sheet-sidebar .sidebar-item-label,
+.body-sidebar.desk-mobile-sheet-sidebar .header-title,
+.body-sidebar.desk-mobile-sheet-sidebar .header-subtitle,
+.body-sidebar.desk-mobile-sheet-sidebar .item-anchor,
+.body-sidebar.desk-mobile-sheet-sidebar .sidebar-item-icon,
+.body-sidebar.desk-mobile-sheet-sidebar .sidebar-header * {
+	color: var(--text-color, #1f272e) !important;
+}
+.body-sidebar.desk-mobile-sheet-sidebar svg.icon {
+	stroke: var(--icon-stroke, #525252) !important;
+}
+.body-sidebar.desk-mobile-sheet-sidebar .standard-items-band {
+	background: transparent !important;
+}
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item:hover {
+	background: var(--subtle-fg, #f3f3f3) !important;
+}
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item.active-sidebar,
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item.active-sidebar:hover {
+	background: var(--ekka-navy-3) !important;
+}
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-label,
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item.active-sidebar .item-anchor,
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item.active-sidebar .sidebar-item-icon {
+	color: #fff !important;
+}
+.body-sidebar.desk-mobile-sheet-sidebar .standard-sidebar-item.active-sidebar svg.icon {
+	stroke: #fff !important;
+}
+
+/* Tablet: list filters sit in rows above the list, not in one narrow column */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+	.list-page-form .standard-filter-section { flex: 1 1 100%; }
+	.list-page-form .filter-section { margin-left: auto; }
+}
+
+/* Phone and tablet: dashboard tiles take the full width, one under another */
+@media (max-width: 991.98px) {
+	.ekka-an-grid > .ekka-tile {
+		grid-column: 1 / -1 !important;
+		grid-row-start: auto !important;
+	}
+}
