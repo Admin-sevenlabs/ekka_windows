@@ -191,7 +191,9 @@ def alert_group(stage):
 
 
 def _setup_alert_groups():
-	if frappe.db.get_default("ekka_stage_alert_groups_set"):
+	if frappe.db.get_default("ekka_stage_alert_groups_set") or frappe.db.count(
+		"Sales Stage", {"custom_alert_group": ["in", list(STARTING_ALERT_GROUPS)]}
+	):
 		return
 	for group, stages in STARTING_ALERT_GROUPS.items():
 		for stage in stages:
