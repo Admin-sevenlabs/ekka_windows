@@ -7,17 +7,17 @@ app_license = "mit"
 required_apps = ["frappe/erpnext"]
 
 # Desk assets (loaded on every desk page)
-app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=24"
+app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=25"
 app_include_js = [
-	"/assets/ekka_windows/js/ekka_board.js?v=24",
-	"/assets/ekka_windows/js/ekka_analytics.js?v=24",
-	"/assets/ekka_windows/js/ekka_opportunity.js?v=24",
-	"/assets/ekka_windows/js/ekka_project.js?v=24",
-	"/assets/ekka_windows/js/ekka_account.js?v=24",
-	"/assets/ekka_windows/js/ekka_lead.js?v=24",
-	"/assets/ekka_windows/js/ekka_alerts.js?v=24",
-	"/assets/ekka_windows/js/ekka_contact.js?v=24",
-	"/assets/ekka_windows/js/ekka_assign.js?v=24",
+	"/assets/ekka_windows/js/ekka_board.js?v=25",
+	"/assets/ekka_windows/js/ekka_analytics.js?v=25",
+	"/assets/ekka_windows/js/ekka_opportunity.js?v=25",
+	"/assets/ekka_windows/js/ekka_project.js?v=25",
+	"/assets/ekka_windows/js/ekka_account.js?v=25",
+	"/assets/ekka_windows/js/ekka_lead.js?v=25",
+	"/assets/ekka_windows/js/ekka_alerts.js?v=25",
+	"/assets/ekka_windows/js/ekka_contact.js?v=25",
+	"/assets/ekka_windows/js/ekka_assign.js?v=25",
 ]
 
 # The pipeline definition is sent to the browser once, at login
@@ -27,6 +27,13 @@ extend_bootinfo = "ekka_windows.ekka_windows_core.pipeline.boot_session"
 
 # The pipeline lives in the Sales Stage list; its fields are added on migrate
 after_migrate = ["ekka_windows.ekka_windows_core.pipeline.setup_stages"]
+
+# Connections tab: only leads and opportunities
+override_doctype_dashboards = {
+	"Lead": "ekka_windows.ekka_windows_core.connections.lead",
+	"Opportunity": "ekka_windows.ekka_windows_core.connections.opportunity",
+	"Customer": "ekka_windows.ekka_windows_core.connections.customer",
+}
 
 doc_events = {
 	"Opportunity": {

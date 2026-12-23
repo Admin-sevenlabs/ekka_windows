@@ -837,3 +837,6 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 		grid-row-start: auto !important;
 	}
 }
+
+/* Activities tab: one block only (calls, tasks, meetings); the second "Open Tasks / Open Events" block is not shown */
+.frappe-control[data-fieldname="open_activities_html"] { display: none !important; }
