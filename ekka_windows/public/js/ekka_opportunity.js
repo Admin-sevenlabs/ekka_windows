@@ -244,6 +244,11 @@ frappe.provide("ekka_windows");
 		dashboard_update: function (frm) { source_cards(frm); },
 		sales_stage: function (frm) { stage_choice(frm); },
 		refresh: function (frm) {
+			// the cards are filled again for every record; until then none of the last record's show
+			if (frm.dashboard && frm.dashboard.links_area) {
+				frm.dashboard.internal_links_found = [];
+				frm.dashboard.links_area.body.find(".document-link").hide();
+			}
 			stage_choice(frm);
 			ekka_windows.stage_bar(frm);
 			ekka_windows.stage_history(frm);
