@@ -9,13 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, escape_html, flt, format_datetime, get_datetime, now_datetime
 
-from ekka_windows.ekka_windows_core.pipeline import stage_rules
+from ekka_windows.ekka_windows_core.pipeline import alert_group
 
-QUOTATION_STAGES = (
-	"Quotation Correction Stage", "Quotation Under Preparation", "Quotation Completed",
-	"Quote Submit to Client", "Quote Under Revision",
-)
-PRODUCTION_STAGES = ("Order Proceed to Ekka Manufcuring", "Manufacturing", "QC Process", "Dispatch")
 
 # reminder choice -> minutes before the meeting
 REMINDERS = {
@@ -103,14 +98,10 @@ def stage_alert(doc, method=None):
 		if not doc.get_doc_before_save() or not doc.has_value_changed("sales_stage"):
 			return
 		stage = doc.get("sales_stage")
-		if stage in QUOTATION_STAGES:
-			group = _("Quotation")
-		elif stage in PRODUCTION_STAGES:
-			group = _("Production")
-		elif stage_rules().get(stage, (0, ""))[1] == "Won":
-			group = _("Won")
-		else:
+		group = alert_group(stage)
+		if not group:
 			return
+		group = _(group)
 		users = _assigned(doc) | {doc.get("opportunity_owner"), doc.owner} | _users_named(doc.get("custom_lead_assigned_to"))
 		users |= set(frappe.get_all("Has Role", filters={"role": "Sales Manager", "parenttype": "User"}, pluck="parent"))
 		me = frappe.session.user

@@ -83,6 +83,15 @@ STAGE_FIELDS = {
 			"fieldtype": "Color",
 			"insert_after": "custom_sequence",
 		},
+		{
+			"fieldname": "custom_alert_group",
+			"label": "Alert Group",
+			"fieldtype": "Select",
+			"options": "\nQuotation\nProduction",
+			"insert_after": "custom_colour",
+			"in_list_view": 1,
+			"description": "The team is told when an opportunity enters this stage. Won stages are always announced.",
+		},
 	]
 }
 
@@ -153,12 +162,51 @@ def validate_stage(doc, method=None):
 		frappe.throw(frappe._("Probability cannot be more than 100."))
 
 
+# The alert groups the site started with
+STARTING_ALERT_GROUPS = {
+	"Quotation": (
+		"Quotation Correction Stage", "Quotation Under Preparation", "Quotation Completed",
+		"Quote Submit to Client", "Quote Under Revision",
+	),
+	"Production": ("Order Proceed to Ekka Manufcuring", "Manufacturing", "QC Process", "Dispatch"),
+}
+
+
+def alert_group(stage):
+	""""Quotation", "Production", "Won" or None for a stage."""
+	if not stage:
+		return None
+	group = None
+	if frappe.get_meta("Sales Stage").has_field("custom_alert_group"):
+		group = frappe.db.get_value("Sales Stage", stage, "custom_alert_group")
+	else:
+		for name, stages in STARTING_ALERT_GROUPS.items():
+			if stage in stages:
+				group = name
+	if group:
+		return group
+	if stage_rules().get(stage, (0, ""))[1] == "Won":
+		return "Won"
+	return None
+
+
+def _setup_alert_groups():
+	if frappe.db.get_default("ekka_stage_alert_groups_set"):
+		return
+	for group, stages in STARTING_ALERT_GROUPS.items():
+		for stage in stages:
+			if frappe.db.exists("Sales Stage", stage):
+				frappe.db.set_value("Sales Stage", stage, "custom_alert_group", group, update_modified=False)
+	frappe.db.set_default("ekka_stage_alert_groups_set", 1)
+
+
 def setup_stages():
 	"""Add the pipeline fields to Sales Stage and fill them once from the starting pipeline."""
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 	create_custom_fields(STAGE_FIELDS, update=True)
 	frappe.clear_cache(doctype="Sales Stage")
+	_setup_alert_groups()
 
 	if frappe.db.count("Sales Stage", {"custom_sequence": [">", 0]}):
 		clear_cache()
