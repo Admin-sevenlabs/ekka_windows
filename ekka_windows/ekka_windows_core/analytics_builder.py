@@ -46,7 +46,7 @@ PERIODS = [
 OPERATORS = {
 	"eq": "is", "ne": "is not", "contains": "contains", "not_contains": "does not contain",
 	"empty": "is empty", "not_empty": "is not empty", "gt": ">", "lt": "<", "ge": ">=", "le": "<=",
-	"period": "in",
+	"period": "in", "in": "is any of",
 }
 CHART_TYPES = ["column", "bar", "pie", "donut", "funnel"]
 # the column that names a record, where the form's own title is not the one people know
@@ -192,6 +192,14 @@ def _condition(fields, rule, params, now):
 		params.extend([start, end])
 		return "({0} >= %s AND {0} < %s)".format(sql)
 
+	if op == "in":
+		values = value if isinstance(value, list) else [v.strip() for v in str(value or "").split(";")]
+		values = [v for v in values if v not in (None, "")]
+		if not values:
+			frappe.throw(_("Enter a value for {0}.").format(info["label"]))
+		params.extend(values)
+		return "{0} IN ({1})".format(sql, ", ".join(["%s"] * len(values)))
+
 	if value in (None, ""):
 		frappe.throw(_("Enter a value for {0}.").format(info["label"]))
 	if numeric:
@@ -237,6 +245,8 @@ def _describe(fields, filters):
 			value = periods.get(value, value)
 		if rule.get("op") in ("empty", "not_empty"):
 			value = ""
+		if isinstance(value, list):
+			value = "; ".join(str(v) for v in value)
 		out.append([info["label"], OPERATORS.get(rule.get("op"), rule.get("op")), value])
 	return out
 
@@ -366,7 +376,9 @@ def save_report(definition, view_id=None):
 	if not columns:
 		frappe.throw(_("Choose at least one column."))
 	existing = _view("Report", title)
-	if title in _fixed_report_names() or (existing and existing["id"] != view_id):
+	# a standard report keeps its name when it is changed: the changed one takes its place
+	standard = title in _fixed_report_names() and not (cint(data.get("standard")) or (existing and existing["id"] == view_id))
+	if standard or (existing and existing["id"] != view_id):
 		frappe.throw(_("A report named {0} already exists.").format(title))
 	group = data.get("group") if data.get("group") in fields else None
 	clean = {
@@ -393,6 +405,7 @@ def delete_view(view_id):
 
 
 def custom_reports():
+	fixed = _fixed_report_names()
 	return [
 		{
 			"name": view["title"],
@@ -400,10 +413,68 @@ def custom_reports():
 			"folder": view["definition"].get("folder") or "",
 			"type": "summary" if view["definition"].get("group") else "tabular",
 			"custom": True,
+			"standard": view["title"] in fixed,
 			"id": view["id"],
 		}
 		for view in _views("Report")
 	]
+
+
+# a standard report in the terms of the report builder, so it can be changed like any other
+FIXED_MODULES = {"Deals": "Opportunities", "Fabricators": "Fabricator Leads"}
+FIXED_FIELDS = {
+	"Deal_Name": "__title", "Name": "__title", "Owner": "opportunity_owner", "Created_Time": "__created",
+	"Modified_Time": "__modified", "Account_Name": "custom_account_name", "Account_Name.Account_Name": "custom_account_name",
+	"Lead_Name": "lead",
+}
+
+
+def fixed_definition(report):
+	module_label = FIXED_MODULES.get(report.get("module"))
+	if not module_label:
+		return None
+	try:
+		module = _module(module_label)
+	except Exception:
+		return None
+	fields = _fields(module["doctype"])
+	source = core.REPORT_MODULES[report["module"]]["fields"]
+
+	def field(name):
+		mapped = FIXED_FIELDS.get(name)
+		if not mapped:
+			sql = (source.get(name) or {}).get("sql") or ""
+			mapped = sql[2:] if sql.startswith("t.") else None
+		return mapped if mapped in fields else None
+
+	columns = [c for c in (field(name) for name in report.get("cols") or []) if c]
+	filters = []
+	if report.get("stages") and "sales_stage" in fields:
+		filters.append({"field": "sales_stage", "op": "in", "value": list(report["stages"])})
+	if report.get("filter"):
+		name, comparator, value = report["filter"]
+		mapped = field(name)
+		if mapped:
+			if value == "${EMPTY}":
+				filters.append({"field": mapped, "op": "empty" if comparator == "equal" else "not_empty", "value": None})
+			else:
+				filters.append({"field": mapped, "op": "eq" if comparator == "equal" else "ne", "value": value})
+	group = field((report.get("group") or [None])[0]) if report.get("group") else None
+	totals = [c for c in (field(name) for function, name in report.get("aggr") or [] if function == "sum") if c in columns]
+	sort = report.get("sort") or None
+	return {
+		"name": report["name"],
+		"description": report.get("desc") or "",
+		"folder": core.REPORT_FOLDERS.get(report["module"], ""),
+		"module": module_label,
+		"columns": columns,
+		"group": group,
+		"totals": totals,
+		"filters": filters,
+		"sort": field(sort[0]) if sort else None,
+		"sort_desc": 1 if sort and sort[1] == "desc" else 0,
+		"standard": 1,
+	}
 
 
 def _run_custom_report(definition, limit=MAX_REPORT_ROWS):
@@ -475,6 +546,9 @@ def run_custom_report(name):
 		return None
 	result = _run_custom_report(view["definition"])
 	result.update({"custom": True, "id": view["id"], "definition": view["definition"]})
+	if name in _fixed_report_names():
+		result["standard"] = True
+		result["definition"] = dict(view["definition"], standard=1)
 	return result
 
 

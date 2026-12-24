@@ -273,6 +273,8 @@ def _lead_for_contact(doc):
 	lead.create_contact = lambda: doc
 	lead.flags.ignore_mandatory = True
 	lead.insert(ignore_permissions=True)
+	# it stands behind the contact only: it is not an open lead
+	frappe.db.set_value("Lead", lead.name, "custom_converted", 1)
 	return lead.name, True
 
 

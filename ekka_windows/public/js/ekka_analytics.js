@@ -496,7 +496,7 @@ frappe.provide("ekka_windows");
 			if (type === "date" || type === "datetime") return ["period", "eq", "ge", "le", "empty", "not_empty"];
 			if (type === "currency" || type === "number") return ["eq", "ne", "gt", "lt", "ge", "le", "empty", "not_empty"];
 			if (type === "check") return ["eq"];
-			return ["eq", "ne", "contains", "not_contains", "empty", "not_empty"];
+			return ["eq", "ne", "in", "contains", "not_contains", "empty", "not_empty"];
 		};
 		const add = function (rule) {
 			if (!fields.length) return;
@@ -520,6 +520,17 @@ frappe.provide("ekka_windows");
 					options.periods.forEach(function (p) { $("<option></option>").val(p.key).text(p.label).appendTo($input); });
 				} else if (f.type === "check") {
 					$input = $('<select class="form-control input-sm"><option value="1">Yes</option><option value="0">No</option></select>');
+				} else if (op === "in" && f.options) {
+					$input = $('<select class="form-control input-sm" multiple size="6"></select>');
+					f.options.forEach(function (o) { $("<option></option>").val(o).text(o).appendTo($input); });
+					$input.appendTo($value);
+					$input.val(Array.isArray(value) ? value : String(value || "").split(";").map(function (v) { return v.trim(); }));
+					return;
+				} else if (op === "in") {
+					$input = $('<input class="form-control input-sm" type="text" placeholder="values separated by ;">');
+					$input.appendTo($value);
+					$input.val(Array.isArray(value) ? value.join("; ") : value || "");
+					return;
 				} else if (f.options && (op === "eq" || op === "ne")) {
 					$input = $('<select class="form-control input-sm"></select>');
 					f.options.forEach(function (o) { $("<option></option>").val(o).text(o).appendTo($input); });
@@ -720,8 +731,12 @@ frappe.provide("ekka_windows");
 				primary_action_label: "Save",
 				primary_action: function (values) {
 					const fields = module_fields(options, values.module);
-					const columns = dialog.fields_dict.columns.$wrapper.find("input:checked").map(function () { return this.value; }).get();
+					const ticked = dialog.fields_dict.columns.$wrapper.find("input:checked").map(function () { return this.value; }).get();
+					// columns already in the report keep their place; new ones follow
+					const before = existing && existing.module === values.module ? (existing.columns || []).filter(function (c) { return ticked.indexOf(c) >= 0; }) : [];
+					const columns = before.concat(ticked.filter(function (c) { return before.indexOf(c) < 0; }));
 					const definition = {
+						standard: existing && existing.standard && existing.name === values.name ? 1 : 0,
 						name: values.name,
 						description: values.description,
 						folder: values.folder,
@@ -1260,19 +1275,26 @@ frappe.provide("ekka_windows");
 			const $count = $('<span class="ekka-rep-count"></span>').appendTo($head);
 			const $search = $('<input class="form-control input-sm ekka-rep-search" placeholder="Search in report">').appendTo($head);
 			const $export = $('<button class="btn btn-default btn-sm">Export</button>').appendTo($head);
-			if (report.custom) {
+			if (report.definition) {
 				$('<button class="btn btn-default btn-sm">Edit</button>').appendTo($head).on("click", function () {
-					report_builder(report.definition, report.id, function (saved) {
+					report_builder(report.definition, report.id || null, function (saved) {
 						if (saved.name === report.name) show_report(page, $main, saved.name);
 						else frappe.set_route("ekka-reports", saved.name);
 					});
 				});
-				$('<button class="btn btn-default btn-sm">Delete</button>').appendTo($head).on("click", function () {
-					frappe.confirm("Delete the report " + esc(report.name) + "?", function () {
-						frappe.call({ method: BUILDER + "delete_view", args: { view_id: report.id } }).then(function () {
-							frappe.set_route("ekka-reports");
-						});
-					});
+			}
+			if (report.custom) {
+				const standard = !!report.standard;
+				$('<button class="btn btn-default btn-sm"></button>').text(standard ? "Reset" : "Delete").appendTo($head).on("click", function () {
+					frappe.confirm(
+						standard ? "Put the report " + esc(report.name) + " back to how it was before it was changed?" : "Delete the report " + esc(report.name) + "?",
+						function () {
+							frappe.call({ method: BUILDER + "delete_view", args: { view_id: report.id } }).then(function () {
+								if (standard) show_report(page, $main, report.name);
+								else frappe.set_route("ekka-reports");
+							});
+						}
+					);
 				});
 			}
 			if (report.filters_text && report.filters_text.length) {

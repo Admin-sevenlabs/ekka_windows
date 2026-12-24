@@ -620,15 +620,17 @@ def get_reports():
 	_check_access()
 	from ekka_windows.ekka_windows_core import analytics_builder
 
-	return [
-		{
+	made = analytics_builder.custom_reports()
+	changed = {row["name"]: row for row in made if row.get("standard")}
+	out = []
+	for report in _spec()["reports"]:
+		out.append(changed.get(report["name"]) or {
 			"name": report["name"],
 			"description": report.get("desc"),
 			"folder": REPORT_FOLDERS.get(report["module"], ""),
 			"type": report["type"],
-		}
-		for report in _spec()["reports"]
-	] + analytics_builder.custom_reports()
+		})
+	return out + [row for row in made if not row.get("standard")]
 
 
 @frappe.whitelist()
@@ -636,10 +638,10 @@ def run_report(name):
 	_check_access()
 	from ekka_windows.ekka_windows_core import analytics_builder
 
-	if name not in [report["name"] for report in _spec()["reports"]]:
-		made = analytics_builder.run_custom_report(name)
-		if made:
-			return made
+	# a report made by a user, or a standard report a user has changed
+	made = analytics_builder.run_custom_report(name)
+	if made:
+		return made
 	report = _report(name)
 	module = REPORT_MODULES[report["module"]]
 	fields = module["fields"]
@@ -722,5 +724,7 @@ def run_report(name):
 		"rows": rows,
 		"group_label": group_label,
 		"sum_columns": sum_columns,
+		"standard": True,
+		"definition": analytics_builder.fixed_definition(report),
 		"refreshed": now_datetime().strftime("%Y-%m-%d %H:%M:%S"),
 	}
