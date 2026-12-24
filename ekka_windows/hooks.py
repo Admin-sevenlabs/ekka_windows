@@ -66,7 +66,10 @@ doc_events = {
 		"after_rename": "ekka_windows.ekka_windows_core.pipeline.stage_renamed",
 	},
 	"Contact": {
-		"validate": "ekka_windows.ekka_windows_core.leads.validate_contact_mobile",
+		"validate": [
+			"ekka_windows.ekka_windows_core.leads.validate_contact_mobile",
+			"ekka_windows.ekka_windows_core.contacts.sync_parties",
+		],
 	},
 	"Customer": {
 		"validate": "ekka_windows.ekka_windows_core.accounts.sync_category",

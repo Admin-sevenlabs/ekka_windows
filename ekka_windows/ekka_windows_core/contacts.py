@@ -236,6 +236,38 @@ def related(contact):
 	}
 
 
+# ---------------------------------------------------------------- account, fabricator and owner of a contact
+
+# contact field: the kind of record it names
+PARTY_FIELDS = {"custom_account_name": "Customer", "custom_vendor_name": "Supplier"}
+
+
+def sync_parties(doc, method=None):
+	"""Account Name and Vendor Name say the same as the links of the contact, whichever was filled."""
+	for field, doctype in PARTY_FIELDS.items():
+		if not doc.meta.has_field(field):
+			continue
+		rows = [row for row in doc.get("links") or [] if row.link_doctype == doctype]
+		value = doc.get(field)
+		changed = not doc.is_new() and doc.has_value_changed(field)
+		if value and (doc.is_new() or changed or not rows):
+			# the field was filled or changed: the link follows it
+			for row in rows:
+				if row.link_name != value:
+					doc.remove(row)
+			if not any(row.link_name == value for row in rows):
+				doc.append("links", {"link_doctype": doctype, "link_name": value})
+		elif not value and changed:
+			for row in rows:
+				doc.remove(row)
+		elif rows and (not value or not any(row.link_name == value for row in rows)):
+			# the link was added or changed in the table: the field follows it
+			doc.set(field, rows[0].link_name)
+	if doc.is_new() and doc.meta.has_field("custom_contact_owner") and not doc.get("custom_contact_owner"):
+		if not doc.get("custom_zoho_id") and frappe.session.user not in ("Guest",):
+			doc.custom_contact_owner = frappe.session.user
+
+
 # ---------------------------------------------------------------- a new opportunity for a contact
 
 
