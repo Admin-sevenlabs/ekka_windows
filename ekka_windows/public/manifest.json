@@ -1,0 +1,17 @@
+{
+	"name": "Ekka Windows",
+	"short_name": "Ekka",
+	"description": "Ekka Windows CRM",
+	"id": "/desk",
+	"start_url": "/desk",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#ffffff",
+	"theme_color": "#1b2a5c",
+	"icons": [
+		{ "src": "/assets/ekka_windows/images/ekka-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "/assets/ekka_windows/images/ekka-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "/assets/ekka_windows/images/ekka-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

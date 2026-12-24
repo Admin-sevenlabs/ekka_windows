@@ -7,18 +7,22 @@ app_license = "mit"
 required_apps = ["frappe/erpnext"]
 
 # Desk assets (loaded on every desk page)
-app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=27"
+app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=28"
 app_include_js = [
-	"/assets/ekka_windows/js/ekka_board.js?v=27",
-	"/assets/ekka_windows/js/ekka_analytics.js?v=27",
-	"/assets/ekka_windows/js/ekka_opportunity.js?v=27",
-	"/assets/ekka_windows/js/ekka_project.js?v=27",
-	"/assets/ekka_windows/js/ekka_account.js?v=27",
-	"/assets/ekka_windows/js/ekka_lead.js?v=27",
-	"/assets/ekka_windows/js/ekka_alerts.js?v=27",
-	"/assets/ekka_windows/js/ekka_contact.js?v=27",
-	"/assets/ekka_windows/js/ekka_assign.js?v=27",
+	"/assets/ekka_windows/js/ekka_board.js?v=28",
+	"/assets/ekka_windows/js/ekka_analytics.js?v=28",
+	"/assets/ekka_windows/js/ekka_opportunity.js?v=28",
+	"/assets/ekka_windows/js/ekka_project.js?v=28",
+	"/assets/ekka_windows/js/ekka_account.js?v=28",
+	"/assets/ekka_windows/js/ekka_lead.js?v=28",
+	"/assets/ekka_windows/js/ekka_alerts.js?v=28",
+	"/assets/ekka_windows/js/ekka_contact.js?v=28",
+	"/assets/ekka_windows/js/ekka_assign.js?v=28",
+	"/assets/ekka_windows/js/ekka_install.js?v=28",
 ]
+
+# The login page also offers the install
+web_include_js = ["/assets/ekka_windows/js/ekka_install.js?v=28"]
 
 # The pipeline definition is sent to the browser once, at login
 boot_session = "ekka_windows.ekka_windows_core.pipeline.boot_session"
@@ -70,6 +74,9 @@ doc_events = {
 	},
 	"Event": {
 		"on_update": "ekka_windows.ekka_windows_core.alerts.meeting_alert",
+	},
+	"Notification Settings": {
+		"before_insert": "ekka_windows.ekka_windows_core.alerts.no_assignment_email",
 	},
 	"Lead": {
 		"before_insert": "ekka_windows.ekka_windows_core.leads.before_insert_lead",

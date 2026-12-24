@@ -77,7 +77,7 @@ frappe.provide("ekka_windows");
 		if (localStorage.getItem(key) === today) return;
 		localStorage.setItem(key, today);
 		const $alert = $(frappe.show_alert({
-			message: __("Meeting reminders can also show when the CRM is in the background.") + ' <a class="ekka-allow-notify" href="#">' + __("Turn on") + "</a>",
+			message: __("Alerts and meeting reminders can also show when the CRM is in the background.") + ' <a class="ekka-allow-notify" href="#">' + __("Turn on") + "</a>",
 			indicator: "blue",
 		}, 25));
 		$alert.on("click", ".ekka-allow-notify", function (e) {
@@ -87,20 +87,124 @@ frappe.provide("ekka_windows");
 		});
 	};
 
+	// ------------------------------------------------------------ alert cards
+
+	// Every new alert of the bell also shows as a card that stays until it is closed,
+	// on a phone, a tablet or a computer. Alerts that came while the CRM was closed show on opening it.
+	const shown = {};
+	const recent_reminders = {};
+	const seen_key = function () { return "ekka_alert_seen_" + frappe.session.user; };
+	const plain = function (html) {
+		try {
+			return (new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent || "").trim();
+		} catch (e) { return ""; }
+	};
+
+	const holder = function () {
+		let $box = $(".ekka-alert-cards");
+		if (!$box.length) {
+			$box = $('<div class="ekka-alert-cards"><div class="ekka-alert-all"><a href="#">' + __("Close all") + "</a></div></div>").appendTo(document.body);
+			$box.on("click", ".ekka-alert-all a", function (e) {
+				e.preventDefault();
+				$box.find(".ekka-alert-card").remove();
+				tidy();
+			});
+		}
+		return $box;
+	};
+	const tidy = function () {
+		const $box = $(".ekka-alert-cards");
+		const count = $box.find(".ekka-alert-card").length;
+		$box.toggle(count > 0);
+		$box.find(".ekka-alert-all").toggle(count > 1);
+	};
+
+	const card = function (row) {
+		const text = plain(row.subject);
+		if (!text) return;
+		const $card = $(
+			'<div class="ekka-alert-card"><button class="ekka-alert-close" aria-label="Close">&times;</button>' +
+			'<div class="ekka-alert-text">' + esc(text) + "</div>" +
+			'<div class="ekka-alert-foot"><span>' + esc(frappe.datetime.prettyDate(row.creation)) + "</span>" +
+			(row.document_type && row.document_name ? '<a href="#" class="ekka-alert-open">' + __("Open") + "</a>" : "") + "</div></div>"
+		);
+		const read = function () {
+			frappe.call({ method: "frappe.desk.doctype.notification_log.notification_log.mark_as_read", args: { docname: row.name } });
+		};
+		$card.on("click", ".ekka-alert-close", function () {
+			$card.remove();
+			tidy();
+		});
+		$card.on("click", ".ekka-alert-open", function (e) {
+			e.preventDefault();
+			read();
+			$card.remove();
+			tidy();
+			frappe.set_route("Form", row.document_type, row.document_name);
+		});
+		holder().append($card);
+		tidy();
+	};
+
+	let fetching = null;
+	const fetch_alerts = function (quiet) {
+		clearTimeout(fetching);
+		fetching = setTimeout(function () {
+			if (!frappe.session || !frappe.session.user || frappe.session.user === "Guest") return;
+			let since = localStorage.getItem(seen_key());
+			const floor = frappe.datetime.add_days(frappe.datetime.now_datetime(), -1);
+			if (!since || since < floor) since = floor;
+			frappe.call({
+				method: "frappe.client.get_list",
+				args: {
+					doctype: "Notification Log",
+					filters: { for_user: frappe.session.user, read: 0, creation: [">", since] },
+					fields: ["name", "subject", "type", "document_type", "document_name", "creation"],
+					order_by: "creation desc",
+					limit_page_length: 6,
+				},
+				callback: function (r) {
+					const rows = (r.message || []).filter(function (row) { return !shown[row.name]; }).reverse();
+					if (!rows.length) return;
+					let fresh = 0;
+					rows.forEach(function (row) {
+						shown[row.name] = 1;
+						if (row.creation > since) since = row.creation;
+						// a meeting reminder already on screen as an alarm is not repeated as a card
+						if (row.document_type === "Event" && recent_reminders[row.document_name]) return;
+						card(row);
+						fresh += 1;
+					});
+					localStorage.setItem(seen_key(), since);
+					if (fresh && !quiet) {
+						beep();
+						const last = rows[rows.length - 1];
+						system_notice({ title: __("Ekka Windows"), message: plain(last.subject), name: last.name });
+					}
+				},
+			});
+		}, quiet ? 2500 : 1500);
+	};
+
 	$(function () {
 		if (!frappe.realtime || !frappe.realtime.on) return;
 		setTimeout(offer_notifications, 4000);
+		fetch_alerts(true);
+		document.addEventListener("visibilitychange", function () {
+			if (!document.hidden) fetch_alerts(true);
+		});
+		frappe.realtime.on("notification", function () { fetch_alerts(false); });
 		frappe.realtime.on("ekka_alert", function (data) {
 			if (!data || !data.message) return;
 			if (data.kind === "reminder") {
+				if (data.name) {
+					recent_reminders[data.name] = 1;
+					setTimeout(function () { delete recent_reminders[data.name]; }, 60000);
+				}
 				reminder(data);
 				return;
 			}
-			const link = data.doctype && data.name ? frappe.utils.get_form_link(data.doctype, data.name) : "";
-			frappe.show_alert({
-				message: "<b>" + esc(data.title) + "</b><br>" + esc(data.message) + (link ? '<br><a href="' + esc(link) + '">' + __("Open") + "</a>" : ""),
-				indicator: data.colour || "blue",
-			}, 20);
+			fetch_alerts(false);
 		});
 	});
 

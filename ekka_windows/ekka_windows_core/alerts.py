@@ -291,3 +291,8 @@ def carry_assignees(doc, method=None):
 	except Exception:
 		frappe.log_error(title="Ekka: carry assignees", message=frappe.get_traceback())
 
+
+
+def no_assignment_email(doc, method=None):
+	"""A new user starts with assignment emails off: an assignment shows as an alert in the CRM."""
+	doc.enable_email_assignment = 0
