@@ -154,4 +154,11 @@ frappe.provide("ekka_windows");
 			}, 900);
 		}, true);
 	});
+
+	// the owner is the user who makes the record; only a System Manager changes it
+	frappe.ui.form.on("Lead", {
+		refresh: function (frm) {
+			if (frm.fields_dict.lead_owner) frm.set_df_property("lead_owner", "read_only", frappe.user.has_role("System Manager") ? 0 : 1);
+		},
+	});
 })();

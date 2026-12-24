@@ -25,10 +25,42 @@ def clean_mobile(value):
 	return digits if re.fullmatch(r"[6-9][0-9]{9}", digits) else None
 
 
+OWNER_FIELD = {"Lead": "lead_owner", "Opportunity": "opportunity_owner"}
+
+
+def _loading():
+	return bool(frappe.flags.in_import or frappe.flags.in_migrate or frappe.flags.in_install or frappe.flags.ekka_sync)
+
+
+def _may_change_owner():
+	return "System Manager" in frappe.get_roles()
+
+
+def set_owner(doc):
+	"""The owner of a new lead or opportunity is the user who makes it; a System Manager may name someone else."""
+	field = OWNER_FIELD[doc.doctype]
+	if _loading() or doc.get("custom_zoho_id"):
+		return
+	if not doc.get(field) or not _may_change_owner():
+		doc.set(field, frappe.session.user)
+
+
+def lock_owner(doc, method=None):
+	"""Only a System Manager changes the owner of a lead or opportunity."""
+	field = OWNER_FIELD[doc.doctype]
+	if _loading() or doc.is_new() or not doc.has_value_changed(field) or _may_change_owner():
+		return
+	frappe.throw(
+		_("Only a System Manager can change the {0}.").format(_(doc.meta.get_label(field))),
+		title=_("Owner not changed"),
+	)
+
+
 def before_insert_lead(doc, method=None):
 	"""A copied lead is a new lead: it is not converted or lost, and gets its own Client ID."""
 	from ekka_windows.ekka_windows_core.stage_history import assign_client_id
 
+	set_owner(doc)
 	if not _from_earlier_crm(doc):
 		for field in ("custom_converted", "custom_lost_reason", "custom_lost_remarks"):
 			if doc.meta.has_field(field) and doc.get(field):
@@ -40,6 +72,7 @@ def before_insert_lead(doc, method=None):
 
 
 def validate_lead(doc, method=None):
+	lock_owner(doc)
 	if _from_earlier_crm(doc):
 		return
 	if doc.get("mobile_no") and (doc.is_new() or doc.has_value_changed("mobile_no")):
@@ -94,6 +127,7 @@ def before_insert_opportunity(doc, method=None):
 	from ekka_windows.ekka_windows_core.accounts import _lead_of
 	from ekka_windows.ekka_windows_core.stage_history import assign_client_id
 
+	set_owner(doc)
 	if _from_earlier_crm(doc):
 		return
 	lead = _lead_of(doc)

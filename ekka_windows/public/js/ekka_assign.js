@@ -60,7 +60,8 @@ frappe.provide("ekka_windows");
 			setTimeout(function () { earlier_field(frm); }, 600);
 		},
 		validate: function (frm) {
-			if (frm._ekka_assign || assignees(frm).length) return;
+			// asked once, when the record is first saved; changing an earlier record never asks
+			if (!frm.is_new() || frm._ekka_assign || assignees(frm).length) return;
 			frappe.validated = false;
 			ask(frm);
 		},

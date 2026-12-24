@@ -258,4 +258,11 @@ frappe.provide("ekka_windows");
 			}, 400);
 		},
 	});
+
+	// the owner is the user who makes the record; only a System Manager changes it
+	frappe.ui.form.on("Opportunity", {
+		refresh: function (frm) {
+			if (frm.fields_dict.opportunity_owner) frm.set_df_property("opportunity_owner", "read_only", frappe.user.has_role("System Manager") ? 0 : 1);
+		},
+	});
 })();
