@@ -265,7 +265,8 @@ def _assign(doctype, name, user, by=None):
 	if not frappe.has_permission(doctype, "read", name, user=user):
 		frappe.share.add(doctype, name, user, read=1, write=1, flags={"ignore_share_permission": True})
 	if user != frappe.session.user and not _muted():
-		_tell({user}, _("Assigned to you"), "{0}: {1}".format(_(doctype), title), doctype, name)
+		# rings on screen like a meeting reminder
+		_tell({user}, _("Assigned to you"), "{0}: {1}".format(_(doctype), title), doctype, name, "orange", kind="alarm")
 	return True
 
 
@@ -294,5 +295,16 @@ def carry_assignees(doc, method=None):
 
 
 def no_assignment_email(doc, method=None):
-	"""A new user starts with assignment emails off: an assignment shows as an alert in the CRM."""
+	"""An assignment shows as an alert in the CRM and on the device; it is never emailed."""
 	doc.enable_email_assignment = 0
+	if doc.meta.has_field("email_notification_types"):
+		doc.set("email_notification_types", [
+			row for row in (doc.get("email_notification_types") or []) if row.notification_type != "Assignment"
+		])
+
+
+def assignment_emails_off():
+	"""Run after an update: the same for the users who are already there."""
+	field = frappe.get_meta("Notification Settings").get_field("email_notification_types")
+	if field and field.options:
+		frappe.db.delete(field.options, {"parenttype": "Notification Settings", "notification_type": "Assignment"})

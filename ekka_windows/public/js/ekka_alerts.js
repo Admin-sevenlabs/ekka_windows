@@ -34,6 +34,8 @@ frappe.provide("ekka_windows");
 	// the corner notification of Windows or the phone, for when the CRM is not the page in front
 	const system_notice = function (data) {
 		if (!can_notify() || Notification.permission !== "granted") return;
+		// a device that is woken by the server shows the notice itself
+		if (ekka_windows.push_ready) return;
 		try {
 			const note = new Notification(data.title, { body: data.message, tag: "ekka-" + data.name, requireInteraction: true });
 			note.onclick = function () {
@@ -50,14 +52,16 @@ frappe.provide("ekka_windows");
 			fields: [{ fieldtype: "HTML", options: '<div class="ekka-reminder-text">' + esc(data.message) + "</div>" }],
 			primary_action_label: __("OK"),
 			primary_action: function () { d.hide(); },
-			secondary_action_label: __("Remind me in 5 minutes"),
-			secondary_action: function () {
+		});
+		if (data.kind === "reminder") {
+			d.set_secondary_action_label(__("Remind me in 5 minutes"));
+			d.set_secondary_action(function () {
 				d.hide();
 				setTimeout(function () { reminder(data); }, 5 * 60 * 1000);
-			},
-		});
+			});
+		}
 		if (data.doctype && data.name) {
-			d.add_custom_action(__("Open meeting"), function () {
+			d.add_custom_action(data.kind === "reminder" ? __("Open meeting") : __("Open"), function () {
 				d.hide();
 				frappe.set_route("Form", data.doctype, data.name);
 			});
@@ -82,10 +86,64 @@ frappe.provide("ekka_windows");
 		}, 25));
 		$alert.on("click", ".ekka-allow-notify", function (e) {
 			e.preventDefault();
-			Notification.requestPermission();
+			const asked = Notification.requestPermission(function () { push_on(); });
+			if (asked && asked.then) asked.then(push_on);
 			$alert.remove();
 		});
 	};
+
+	// ------------------------------------------------------------ notifications while the CRM is closed
+
+	const WORKER = "/assets/ekka_windows/js/ekka_sw.js?v=1";
+	const key_bytes = function (text) {
+		const raw = atob((text + "===".slice((text.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+		return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+	};
+	const when_active = function (reg) {
+		return new Promise(function (resolve) {
+			if (reg.active) return resolve(reg);
+			const worker = reg.installing || reg.waiting;
+			if (!worker) return resolve(reg);
+			worker.addEventListener("statechange", function () {
+				if (worker.state === "activated") resolve(reg);
+			});
+		});
+	};
+	const call = function (method, args) {
+		return new Promise(function (resolve) {
+			frappe.call({ method: "ekka_windows.ekka_windows_core.push." + method, type: args ? "POST" : "GET", args: args || {}, callback: function (r) { resolve(r.message); }, error: function () { resolve(null); } });
+		});
+	};
+	let push_started = false;
+	const push_on = function () {
+		if (push_started || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+		if (!can_notify() || Notification.permission !== "granted") return;
+		push_started = true;
+		navigator.serviceWorker.register(WORKER).then(when_active).then(function (reg) {
+			return call("public_key").then(function (key) {
+				if (!key) return null;
+				const ask = function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key_bytes(key) }); };
+				return reg.pushManager.getSubscription().then(function (sub) {
+					if (sub) return sub;
+					return ask();
+				}).catch(function () {
+					// registered earlier with another key: start again
+					return reg.pushManager.getSubscription().then(function (sub) {
+						return sub ? sub.unsubscribe().then(ask) : ask();
+					});
+				});
+			});
+		}).then(function (sub) {
+			if (!sub || !sub.endpoint) return;
+			ekka_windows.push_ready = true;
+			const mark = "ekka_push_" + frappe.session.user;
+			if (localStorage.getItem(mark) === sub.endpoint) return;
+			call("subscribe", { endpoint: sub.endpoint }).then(function (name) {
+				if (name) localStorage.setItem(mark, sub.endpoint);
+			});
+		}).catch(function () { push_started = false; });
+	};
+	ekka_windows.push_on = push_on;
 
 	// ------------------------------------------------------------ alert cards
 
@@ -171,7 +229,7 @@ frappe.provide("ekka_windows");
 						shown[row.name] = 1;
 						if (row.creation > since) since = row.creation;
 						// a meeting reminder already on screen as an alarm is not repeated as a card
-						if (row.document_type === "Event" && recent_reminders[row.document_name]) return;
+						if (recent_reminders[row.document_type + "/" + row.document_name]) return;
 						card(row);
 						fresh += 1;
 					});
@@ -189,6 +247,14 @@ frappe.provide("ekka_windows");
 	$(function () {
 		if (!frappe.realtime || !frappe.realtime.on) return;
 		setTimeout(offer_notifications, 4000);
+		setTimeout(push_on, 3000);
+		if ("serviceWorker" in navigator) {
+			// a notification tapped on the device opens its record here
+			navigator.serviceWorker.addEventListener("message", function (e) {
+				const d = e.data && e.data.ekka_open;
+				if (d && d.doctype && d.name) frappe.set_route("Form", d.doctype, d.name);
+			});
+		}
 		fetch_alerts(true);
 		document.addEventListener("visibilitychange", function () {
 			if (!document.hidden) fetch_alerts(true);
@@ -196,10 +262,11 @@ frappe.provide("ekka_windows");
 		frappe.realtime.on("notification", function () { fetch_alerts(false); });
 		frappe.realtime.on("ekka_alert", function (data) {
 			if (!data || !data.message) return;
-			if (data.kind === "reminder") {
+			if (data.kind === "reminder" || data.kind === "alarm") {
 				if (data.name) {
-					recent_reminders[data.name] = 1;
-					setTimeout(function () { delete recent_reminders[data.name]; }, 60000);
+					const key = data.doctype + "/" + data.name;
+					recent_reminders[key] = 1;
+					setTimeout(function () { delete recent_reminders[key]; }, 60000);
 				}
 				reminder(data);
 				return;
