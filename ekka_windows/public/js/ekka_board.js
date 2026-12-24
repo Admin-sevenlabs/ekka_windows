@@ -16,9 +16,17 @@ ekka_windows.render_board = function (page) {
 	const $main = $(page.main || page.body || page).empty();
 
 	// every stage is on the board from the start, so a card can be taken straight to a won or lost stage
-	const state = { category: "All", mine: false, rows: [], shown: {} };
+	const state = { category: "All", mine: false, rows: [], shown: {}, measure: "opportunity_amount" };
 
 	const $toolbar = $('<div class="ekka-board-toolbar"></div>').appendTo($main);
+	// the three views of the board: the stage total is the Total Amount or the Pending Amount
+	const $view = $(
+		'<select class="form-control input-sm" style="width:auto">' +
+			'<option value="opportunity_amount">Stage View</option>' +
+			'<option value="custom_pending_amount">Pending Amount</option>' +
+			'<option value="opportunity_amount:total">Total Amount</option>' +
+			"</select>"
+	).appendTo($toolbar);
 	const $category = $(
 		'<select class="form-control input-sm" style="width:auto">' +
 			'<option value="All">All stages</option>' +
@@ -51,10 +59,20 @@ ekka_windows.render_board = function (page) {
 	};
 
 	const card_html = function (row) {
+		const stage = pipeline.filter(function (p) { return p.stage === row.sales_stage; })[0] || { colour: "#8d99a6" };
 		const lines = [];
-		if (row.opportunity_amount) lines.push(esc(money(row.opportunity_amount)));
+		if (row.custom_mobile) lines.push(esc(row.custom_mobile));
+		if (row.description) lines.push(esc(row.description));
+		lines.push(
+			'<span class="ekka-card-stage" style="background:' + stage.colour + ";color:" + ekka_windows.text_colour_for(stage.colour) + '">' +
+			esc(row.sales_stage) + "</span>"
+		);
 		if (row.custom_client_id) lines.push(esc(row.custom_client_id));
-		if (row.expected_closing) lines.push("Closing " + esc(frappe.datetime.str_to_user(row.expected_closing)));
+		if (row.account) lines.push(esc(row.account));
+		if (row.owner_name) lines.push(esc(row.owner_name));
+		const amount = row[state.measure];
+		if (amount) lines.push((state.measure === "custom_pending_amount" ? "Pending " : "") + esc(money(amount)));
+		if (row.modified) lines.push(esc(frappe.datetime.str_to_user(row.modified).slice(0, 16)));
 		return (
 			'<div class="ekka-board-card" draggable="true" data-name="' + esc(row.name) + '">' +
 			'<a class="ekka-card-title" href="/desk/opportunity/' + encodeURIComponent(row.name) + '">' +
@@ -82,7 +100,7 @@ ekka_windows.render_board = function (page) {
 		stages_in_view().forEach(function (stage) {
 			const rows = by_stage[stage.stage] || [];
 			const amount = rows.reduce(function (sum, row) {
-				return sum + (row.opportunity_amount || 0);
+				return sum + (row[state.measure] || 0);
 			}, 0);
 			total_count += rows.length;
 			total_amount += amount;
@@ -93,13 +111,8 @@ ekka_windows.render_board = function (page) {
 				.css({ background: stage.colour, color: ekka_windows.text_colour_for(stage.colour) })
 				.html(
 					esc(stage.stage) +
-						'<div class="ekka-board-col-meta">' +
-						rows.length +
-						" &middot; " +
-						esc(money(amount)) +
-						" &middot; " +
-						stage.probability +
-						"%</div>"
+						' <span class="ekka-board-count">' + rows.length + "</span> &middot; " + stage.probability + "%" +
+						'<div class="ekka-board-col-meta">' + esc(money(amount)) + "</div>"
 				)
 				.appendTo($col);
 
@@ -127,20 +140,11 @@ ekka_windows.render_board = function (page) {
 		const stages = stages_in_view().map(function (s) {
 			return s.stage;
 		});
-		const filters = [["Opportunity", "sales_stage", "in", stages]];
-		if (state.mine) filters.push(["Opportunity", "opportunity_owner", "=", frappe.session.user]);
-
 		$board.html('<div class="ekka-board-empty">Loading…</div>');
 		return frappe
 			.call({
-				method: "frappe.client.get_list",
-				args: {
-					doctype: "Opportunity",
-					fields: ["name", "title", "sales_stage", "opportunity_amount", "custom_client_id", "expected_closing"],
-					filters: filters,
-					order_by: "modified desc",
-					limit_page_length: 5000,
-				},
+				method: "ekka_windows.ekka_windows_core.pipeline.board_rows",
+				args: { stages: JSON.stringify(stages), mine: state.mine ? 1 : 0 },
 			})
 			.then(function (r) {
 				state.rows = r.message || [];
@@ -221,6 +225,10 @@ ekka_windows.render_board = function (page) {
 		if (name) move(name, $(this).attr("data-stage"));
 	});
 
+	$view.on("change", function () {
+		state.measure = $(this).val().split(":")[0];
+		render();
+	});
 	$category.on("change", function () {
 		state.category = $(this).val();
 		state.shown = {};
@@ -237,3 +245,18 @@ ekka_windows.render_board = function (page) {
 
 	return load();
 };
+
+// the Opportunities list offers the kanban view beside the list
+(function () {
+	const add = function () {
+		const route = frappe.get_route() || [];
+		if (route[0] !== "List" || route[1] !== "Opportunity" || !window.cur_list || !cur_list.page) return;
+		if (cur_list.page.wrapper.find(".ekka-kanban-btn").length) return;
+		const $btn = cur_list.page.add_inner_button(__("Kanban"), function () { frappe.set_route("opportunity-board"); });
+		if ($btn && $btn.addClass) $btn.addClass("ekka-kanban-btn");
+	};
+	$(function () {
+		if (frappe.router && frappe.router.on) frappe.router.on("change", function () { setTimeout(add, 800); setTimeout(add, 2500); });
+		setTimeout(add, 2500);
+	});
+})();

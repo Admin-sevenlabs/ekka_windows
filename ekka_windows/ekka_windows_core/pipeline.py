@@ -264,3 +264,39 @@ def apply_stage_rules(doc, method=None):
 	# expected revenue follows the amount and the probability
 	if doc.meta.has_field("custom_expected_revenue"):
 		doc.custom_expected_revenue = (doc.get("opportunity_amount") or 0) * (doc.get("probability") or 0) / 100.0
+
+
+@frappe.whitelist()
+def board_rows(stages=None, mine=0):
+	"""The opportunities of the board with what a card shows: mobile, description, Client ID, account, owner, last change."""
+	import json
+
+	from frappe.utils import cint, strip_html
+
+	if isinstance(stages, str):
+		stages = json.loads(stages or "[]")
+	filters = [["Opportunity", "sales_stage", "in", stages or [row[0] for row in get_pipeline()]]]
+	if cint(mine):
+		filters.append(["Opportunity", "opportunity_owner", "=", frappe.session.user])
+	meta = frappe.get_meta("Opportunity")
+	wanted = [
+		"name", "title", "sales_stage", "opportunity_amount", "expected_closing", "modified", "opportunity_owner",
+		"opportunity_from", "party_name", "customer_name",
+		"custom_client_id", "custom_mobile", "custom_description", "custom_pending_amount", "custom_account_name",
+	]
+	fields = [f for f in wanted if f in ("name", "modified") or meta.has_field(f)]
+	rows = frappe.get_list("Opportunity", fields=fields, filters=filters, order_by="modified desc", limit_page_length=5000)
+	owners = {row.opportunity_owner for row in rows if row.get("opportunity_owner")}
+	names = dict(frappe.get_all("User", filters={"name": ["in", list(owners)]}, fields=["name", "full_name"], as_list=True)) if owners else {}
+	for row in rows:
+		text = " ".join(strip_html(row.pop("custom_description", None) or "").split())
+		row["description"] = text[:70] + ("..." if len(text) > 70 else "")
+		row["owner_name"] = names.get(row.get("opportunity_owner")) or row.get("opportunity_owner") or ""
+		account = row.pop("custom_account_name", None)
+		if not account and row.get("opportunity_from") == "Customer":
+			account = row.get("customer_name") or row.get("party_name")
+		row["account"] = account or ""
+		row.pop("party_name", None)
+		row.pop("customer_name", None)
+		row.pop("opportunity_from", None)
+	return rows
