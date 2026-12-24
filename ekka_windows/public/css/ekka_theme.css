@@ -870,3 +870,23 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 .ekka-board-count { display: inline-block; background: rgba(255, 255, 255, 0.85); color: #1f272e; border-radius: 9px; padding: 0 7px; font-size: 11px; font-weight: 700; }
 .ekka-board-col-meta { font-weight: 700; }
 .ekka-contact-new-opp { float: right; margin-top: -2px; }
+
+/* Analytics: picker, user filter, dashboard and component menus */
+.ekka-pop { position: fixed; z-index: 1060; min-width: 190px; max-width: 92vw; background: var(--card-bg, #fff); border: 1px solid var(--border-color, #e2e6e9); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16); padding: 6px; }
+.ekka-pop-wide { width: 290px; }
+.ekka-pop-item { display: block; padding: 7px 10px; border-radius: 5px; font-size: 13px; color: var(--text-color, #1f272e); text-decoration: none !important; }
+.ekka-pop-item:hover, .ekka-pop-row:hover { background: var(--fg-hover-color, #f3f5f7); }
+.ekka-pop-foot { border-top: 1px solid var(--border-color, #e2e6e9); margin-top: 6px; font-weight: 600; }
+.ekka-pop-rows { max-height: 320px; overflow: auto; margin-top: 6px; }
+.ekka-pop-head { font-size: 11px; color: var(--text-muted); padding: 6px 8px 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ekka-pop-row { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 5px; font-size: 13px; cursor: pointer; }
+.ekka-pop-on { font-weight: 700; }
+.ekka-pop-star { color: #b8c0c8; cursor: pointer; text-decoration: none !important; }
+.ekka-pop-star.ekka-on, .ekka-tile-star { color: #f4b942; }
+.ekka-an-picker { font-weight: 600; min-width: 200px; text-align: left; }
+.ekka-an-scope { cursor: pointer; background: var(--card-bg, #fff); }
+.ekka-tile-menu { visibility: visible; font-size: 15px; }
+.ekka-tile-more { padding: 0 6px; color: var(--text-muted); text-decoration: none !important; font-weight: 700; }
+.ekka-an-manage .ekka-off { opacity: 0.25; pointer-events: none; }
+.ekka-an-manage .ekka-an-gone td { color: var(--text-muted); }
+.ekka-an-manage a { text-decoration: none; }

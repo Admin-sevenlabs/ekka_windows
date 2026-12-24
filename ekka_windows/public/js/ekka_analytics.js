@@ -449,10 +449,12 @@ frappe.provide("ekka_windows");
 			grid.width !== undefined
 				? "grid-column:" + (grid.x + 1) + " / span " + grid.width + ";grid-row:" + (grid.y + 1) + " / span " + grid.height
 				: "";
-		const ident = c.custom ? ' data-ekka-id="' + esc(c.id) + '"' : ' data-ekka-index="' + c.index + '"';
-		const menu = c.custom
-			? '<span class="ekka-tile-menu"><a href="#" class="ekka-tile-edit">Edit</a> &middot; <a href="#" class="ekka-tile-remove">Remove</a></span>'
-			: "";
+		const ident =
+			' data-ekka-key="' + esc(c.key || c.id || "f" + c.index) + '"' +
+			(c.custom ? ' data-ekka-id="' + esc(c.id) + '"' : ' data-ekka-index="' + c.index + '" data-ekka-source="' + esc(c.source || "") + '"');
+		const menu =
+			'<span class="ekka-tile-menu">' + (c.favourite ? '<span class="ekka-tile-star" title="Favourite">&#9733;</span>' : "") +
+			'<a href="#" class="ekka-tile-more" title="More">&#8942;</a></span>';
 		return (
 			'<div class="ekka-tile' + (small ? " ekka-tile-kpi" : "") + '"' + ident + ' style="' + style + '"><div class="ekka-tile-title" title="' +
 			esc(c.name) + '">' + esc(c.name) + menu + '</div><div class="ekka-tile-body">' + tile_body(c) + "</div></div>"
@@ -769,81 +771,421 @@ frappe.provide("ekka_windows");
 
 	// ------------------------------------------------------------ analytics page
 
+	// a small menu that opens under a button
+	const popup = function ($anchor, build) {
+		$(".ekka-pop").remove();
+		$(document).off("mousedown.ekkapop");
+		const $pop = $('<div class="ekka-pop"></div>').appendTo(document.fullscreenElement || document.body);
+		const close = function () {
+			$pop.remove();
+			$(document).off("mousedown.ekkapop");
+		};
+		build($pop, close);
+		const box = $anchor[0].getBoundingClientRect();
+		const width = $pop.outerWidth();
+		let left = box.left;
+		if (left + width > window.innerWidth - 8) left = Math.max(8, box.right - width);
+		$pop.css({ top: box.bottom + 4, left: left });
+		setTimeout(function () {
+			$(document).on("mousedown.ekkapop", function (e) {
+				if (!$(e.target).closest(".ekka-pop").length) close();
+			});
+		}, 0);
+		return $pop;
+	};
+	const menu = function ($anchor, items) {
+		popup($anchor, function ($pop, close) {
+			items.forEach(function (item) {
+				$('<a href="#" class="ekka-pop-item"></a>').text(item.label).appendTo($pop).on("click", function (e) {
+					e.preventDefault();
+					close();
+					item.run();
+				});
+			});
+		});
+	};
+	const csv_cell = function (value) {
+		const text = value === null || value === undefined ? "" : String(value);
+		return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+	};
+
 	ekka_windows.render_analytics = function (page) {
 		const $main = $(page.main || page.body).empty();
 		const $toolbar = $('<div class="ekka-an-toolbar"></div>').appendTo($main);
-		const $select = $('<select class="form-control input-sm ekka-an-select"></select>').appendTo($toolbar);
-		$('<span class="ekka-an-scope">All Users</span>').appendTo($toolbar);
+		const $picker = $('<button class="btn btn-default btn-sm ekka-an-picker"></button>').appendTo($toolbar);
+		const $owner = $('<button class="btn btn-default btn-sm ekka-an-scope"></button>').appendTo($toolbar);
+		const $details = $('<button class="btn btn-default btn-sm" title="Dashboard Details">&#9998;</button>').appendTo($toolbar);
 		const $refreshed = $('<span class="ekka-an-refreshed"></span>').appendTo($toolbar);
 		const $refresh = $('<button class="btn btn-default btn-sm">Refresh</button>').appendTo($toolbar);
 		const $add = $('<button class="btn btn-default btn-sm">Add Component</button>').appendTo($toolbar);
 		const $create = $('<button class="btn btn-primary btn-sm">Create Dashboard</button>').appendTo($toolbar);
-		const $delete = $('<button class="btn btn-default btn-sm">Delete Dashboard</button>').appendTo($toolbar).hide();
+		const $more = $('<button class="btn btn-default btn-sm ekka-an-more" title="More">&#8943;</button>').appendTo($toolbar);
 		const $grid = $('<div class="ekka-an-grid"></div>').appendTo($main);
 		let current = { components: [] };
+		let dashboards = [];
+		let name = null;
+		let owner = null;
+		let owners = null;
+
+		const act = function (action, value, dashboard) {
+			return frappe.call({
+				method: BUILDER + "dashboard_action",
+				type: "POST",
+				args: {
+					dashboard: dashboard || name,
+					action: action,
+					value: value === undefined || value === null ? null : typeof value === "object" ? JSON.stringify(value) : value,
+				},
+			});
+		};
+		const label_of = function (dashboard) {
+			const row = dashboards.filter(function (d) { return d.name === dashboard; })[0];
+			return row ? row.label : dashboard;
+		};
+		const show_names = function () {
+			const row = dashboards.filter(function (d) { return d.name === name; })[0];
+			$picker.html((row && row.favourite ? "&#9733; " : "") + esc(label_of(name) || "Dashboards") + " &#9662;");
+			$owner.html(esc(owner || "All Users") + " &#9662;");
+		};
 
 		const load = function () {
-			const name = $select.val();
 			if (!name) return;
 			localStorage.setItem("ekka_dashboard", name);
+			show_names();
 			$grid.html('<div class="ekka-tile-empty">Loading…</div>');
-			frappe.call({ method: API + "run_dashboard", args: { name: name } }).then(function (r) {
+			frappe.call({ method: API + "run_dashboard", args: { name: name, owner: owner || "" } }).then(function (r) {
 				current = r.message || { components: [] };
 				$grid.html(
 					current.components.length
 						? current.components.map(tile_html).join("")
 						: '<div class="ekka-tile-empty ekka-an-blank">This dashboard has no components yet. Use Add Component.</div>'
 				);
+				$picker.attr("title", current.description || "");
 				$refreshed.text("Updated " + frappe.datetime.str_to_user(current.refreshed));
-				$delete.toggle(!!current.custom);
 			});
 		};
 
 		const list = function (select_name) {
-			frappe.call({ method: API + "get_dashboards" }).then(function (r) {
-				const wanted = select_name || localStorage.getItem("ekka_dashboard");
-				$select.empty();
-				(r.message || []).forEach(function (d) {
-					$("<option></option>").val(d.name).text(d.name).appendTo($select);
+			return frappe.call({ method: API + "get_dashboards" }).then(function (r) {
+				dashboards = r.message || [];
+				const open = dashboards.filter(function (d) { return !d.deleted; });
+				const wanted = select_name || name || localStorage.getItem("ekka_dashboard");
+				name = (open.filter(function (d) { return d.name === wanted; })[0] || open[0] || {}).name || null;
+				if (name) load();
+				else {
+					show_names();
+					$grid.html('<div class="ekka-tile-empty ekka-an-blank">No dashboard is open. Use Manage Dashboards to bring one back.</div>');
+				}
+			});
+		};
+
+		// ---- the dashboard picker: search, favourites, Manage Dashboards
+		const open_picker = function () {
+			popup($picker, function ($pop, close) {
+				$pop.addClass("ekka-pop-wide");
+				const $search = $('<input type="text" class="form-control input-sm" placeholder="Search dashboards">').appendTo($pop);
+				const $rows = $('<div class="ekka-pop-rows"></div>').appendTo($pop);
+				const draw = function () {
+					const text = ($search.val() || "").toLowerCase();
+					const open = dashboards.filter(function (d) { return !d.deleted && d.label.toLowerCase().indexOf(text) !== -1; });
+					const part = function (title, rows) {
+						if (!rows.length) return "";
+						return (
+							'<div class="ekka-pop-head">' + title + "</div>" +
+							rows.map(function (d) {
+								return (
+									'<div class="ekka-pop-row' + (d.name === name ? " ekka-pop-on" : "") + '" data-name="' + esc(d.name) + '">' +
+									'<span class="ekka-pop-star' + (d.favourite ? " ekka-on" : "") + '" title="Favourite">' + (d.favourite ? "&#9733;" : "&#9734;") + "</span>" +
+									'<span class="ekka-pop-label">' + esc(d.label) + "</span></div>"
+								);
+							}).join("")
+						);
+					};
+					$rows.html(
+						part("Favourites", open.filter(function (d) { return d.favourite; })) +
+						part("All Dashboards", open.filter(function (d) { return !d.favourite; })) ||
+						'<div class="ekka-pop-head">No dashboard found</div>'
+					);
+				};
+				draw();
+				$search.on("input", draw);
+				$rows.on("click", ".ekka-pop-star", function (e) {
+					e.stopPropagation();
+					const row = dashboards.filter(function (d) { return d.name === $(e.target).closest(".ekka-pop-row").attr("data-name"); })[0];
+					if (!row) return;
+					act("favourite", null, row.name).then(function () {
+						row.favourite = !row.favourite;
+						draw();
+						show_names();
+					});
 				});
-				if (wanted && $select.find("option").filter(function () { return this.value === wanted; }).length) $select.val(wanted);
-				load();
+				$rows.on("click", ".ekka-pop-row", function () {
+					name = $(this).attr("data-name");
+					close();
+					load();
+				});
+				$('<a href="#" class="ekka-pop-item ekka-pop-foot">Manage Dashboards</a>').appendTo($pop).on("click", function (e) {
+					e.preventDefault();
+					close();
+					manage();
+				});
+				setTimeout(function () { $search.trigger("focus"); }, 30);
 			});
 		};
 
-		const component_of = function ($tile) {
-			const id = $tile.attr("data-ekka-id");
-			return current.components.filter(function (c) { return c.custom && c.id === id; })[0];
+		const details = function (dashboard, then) {
+			const row = dashboards.filter(function (d) { return d.name === dashboard; })[0] || {};
+			frappe.prompt(
+				[
+					{ fieldtype: "Data", fieldname: "label", label: "Dashboard Name", reqd: 1, default: row.label || dashboard },
+					{ fieldtype: "Small Text", fieldname: "description", label: "Description", default: dashboard === name ? current.description || "" : "" },
+				],
+				function (values) {
+					act("details", values, dashboard).then(function (r) {
+						const renamed = r.message && r.message.name;
+						if (renamed && dashboard === name) name = renamed;
+						list().then(then);
+					});
+				},
+				"Dashboard Details",
+				"Save"
+			);
+		};
+		const clone = function (dashboard, then) {
+			frappe.prompt(
+				[{ fieldtype: "Data", fieldname: "title", label: "Dashboard Name", reqd: 1, default: label_of(dashboard) + " (Copy)" }],
+				function (values) {
+					act("clone", values.title, dashboard).then(function (r) {
+						list(then ? undefined : r.message.name).then(then);
+					});
+				},
+				"Clone Dashboard",
+				"Clone"
+			);
+		};
+		const remove = function (dashboard, then) {
+			frappe.confirm("Delete the dashboard " + esc(label_of(dashboard)) + "?", function () {
+				act("delete", null, dashboard).then(function () {
+					if (dashboard === name) {
+						name = null;
+						localStorage.removeItem("ekka_dashboard");
+					}
+					list().then(then);
+				});
+			});
 		};
 
-		$grid.on("click", ".ekka-tile-edit", function (e) {
+		// ---- Manage Dashboards: order, favourites, rename, clone, delete and bring back
+		const manage = function () {
+			const dialog = new frappe.ui.Dialog({ title: "Manage Dashboards", size: "large", fields: [{ fieldtype: "HTML", fieldname: "body" }] });
+			const $body = dialog.fields_dict.body.$wrapper.addClass("ekka-an-manage");
+			const draw = function () {
+				$body.html(
+					'<table class="table table-bordered"><thead><tr><th style="width:36px"></th><th>Dashboard</th><th style="width:330px">Actions</th></tr></thead><tbody>' +
+					dashboards.map(function (d, index) {
+						const actions = d.deleted
+							? '<a href="#" data-do="restore">Restore</a>'
+							: '<a href="#" data-do="up"' + (index ? "" : ' class="ekka-off"') + '>&#8593;</a> <a href="#" data-do="down"' +
+							  (index < dashboards.length - 1 ? "" : ' class="ekka-off"') + '>&#8595;</a> &middot; <a href="#" data-do="open">Open</a> &middot; ' +
+							  '<a href="#" data-do="details">Rename</a> &middot; <a href="#" data-do="clone">Clone</a> &middot; <a href="#" data-do="delete">Delete</a>';
+						return (
+							'<tr data-name="' + esc(d.name) + '"' + (d.deleted ? ' class="ekka-an-gone"' : "") + '><td><a href="#" data-do="favourite" class="ekka-pop-star' +
+							(d.favourite ? " ekka-on" : "") + '">' + (d.favourite ? "&#9733;" : "&#9734;") + "</a></td><td>" + esc(d.label) +
+							(d.deleted ? " <i>(deleted)</i>" : "") + "</td><td>" + actions + "</td></tr>"
+						);
+					}).join("") + "</tbody></table>"
+				);
+			};
+			draw();
+			$body.on("click", "a[data-do]", function (e) {
+				e.preventDefault();
+				const what = $(this).attr("data-do");
+				const dashboard = $(this).closest("tr").attr("data-name");
+				const index = dashboards.findIndex(function (d) { return d.name === dashboard; });
+				if (what === "up" || what === "down") {
+					const other = index + (what === "up" ? -1 : 1);
+					if (other < 0 || other >= dashboards.length) return;
+					const moved = dashboards.splice(index, 1)[0];
+					dashboards.splice(other, 0, moved);
+					draw();
+					act("order_dashboards", dashboards.map(function (d) { return d.name; }));
+				} else if (what === "open") {
+					name = dashboard;
+					dialog.hide();
+					load();
+				} else if (what === "favourite" || what === "restore") {
+					act(what, null, dashboard).then(function () { list().then(draw); });
+				} else if (what === "details") details(dashboard, draw);
+				else if (what === "clone") clone(dashboard, draw);
+				else if (what === "delete") remove(dashboard, draw);
+			});
+			dialog.show();
+		};
+
+		// ---- the user filter
+		const open_owner = function () {
+			const show = function () {
+				popup($owner, function ($pop, close) {
+					$pop.addClass("ekka-pop-wide");
+					const $search = $('<input type="text" class="form-control input-sm" placeholder="Search users">').appendTo($pop);
+					const $rows = $('<div class="ekka-pop-rows"></div>').appendTo($pop);
+					const draw = function () {
+						const text = ($search.val() || "").toLowerCase();
+						$rows.html(
+							[""].concat(owners).filter(function (o) { return o.toLowerCase().indexOf(text) !== -1; }).map(function (o) {
+								return '<div class="ekka-pop-row' + ((owner || "") === o ? " ekka-pop-on" : "") + '" data-owner="' + esc(o) + '"><span class="ekka-pop-label">' + esc(o || "All Users") + "</span></div>";
+							}).join("")
+						);
+					};
+					draw();
+					$search.on("input", draw);
+					$rows.on("click", ".ekka-pop-row", function () {
+						owner = $(this).attr("data-owner") || null;
+						close();
+						load();
+					});
+					setTimeout(function () { $search.trigger("focus"); }, 30);
+				});
+			};
+			if (owners) return show();
+			frappe.call({ method: BUILDER + "owner_options" }).then(function (r) {
+				owners = r.message || [];
+				show();
+			});
+		};
+
+		const reorder = function () {
+			const rows = current.components.map(function (c) { return { key: c.key, name: c.name }; });
+			const dialog = new frappe.ui.Dialog({
+				title: "Reorder Components",
+				fields: [{ fieldtype: "HTML", fieldname: "body" }],
+				primary_action_label: "Save",
+				primary_action: function () {
+					act("reorder", rows.map(function (row) { return row.key; })).then(function () {
+						dialog.hide();
+						load();
+					});
+				},
+			});
+			const $body = dialog.fields_dict.body.$wrapper.addClass("ekka-an-manage");
+			const draw = function () {
+				$body.html(
+					'<table class="table table-bordered"><tbody>' +
+					rows.map(function (row, index) {
+						return (
+							'<tr data-index="' + index + '"><td>' + esc(row.name) + '</td><td style="width:70px"><a href="#" data-do="up"' + (index ? "" : ' class="ekka-off"') +
+							'>&#8593;</a> <a href="#" data-do="down"' + (index < rows.length - 1 ? "" : ' class="ekka-off"') + ">&#8595;</a></td></tr>"
+						);
+					}).join("") + "</tbody></table>"
+				);
+			};
+			draw();
+			$body.on("click", "a[data-do]", function (e) {
+				e.preventDefault();
+				const index = cint($(this).closest("tr").attr("data-index"));
+				const other = index + ($(this).attr("data-do") === "up" ? -1 : 1);
+				if (other < 0 || other >= rows.length) return;
+				rows.splice(other, 0, rows.splice(index, 1)[0]);
+				draw();
+			});
+			dialog.show();
+		};
+
+		// ---- the menu of one component
+		const component_at = function ($tile) {
+			const key = $tile.attr("data-ekka-key");
+			return current.components.filter(function (c) { return String(c.key) === key; })[0];
+		};
+		const print_tile = function ($tile, c) {
+			const sheets = $('link[rel="stylesheet"]').map(function () { return '<link rel="stylesheet" href="' + this.href + '">'; }).get().join("");
+			const w = window.open("", "_blank");
+			if (!w) return frappe.msgprint("Allow pop-ups for this site to print a component.");
+			w.document.write(
+				"<html><head><title>" + esc(c.name) + "</title>" + sheets + '</head><body style="padding:24px;background:#fff"><div class="ekka-an-grid" style="display:block;max-width:820px">' +
+				$tile[0].outerHTML.replace(/style="[^"]*grid-column[^"]*"/, 'style="min-height:420px"') + "</div></body></html>"
+			);
+			w.document.close();
+			setTimeout(function () { w.focus(); w.print(); }, 900);
+		};
+		const download_tile = function (c) {
+			const measures = (c.measures || []).map(function (m) { return (m && m.label) || "Value"; });
+			const lines = [];
+			const walk = function (groups, trail) {
+				(groups || []).forEach(function (g) {
+					if (g.children && g.children.length) walk(g.children, trail.concat([g.label]));
+					else lines.push(trail.concat([g.label]).concat(g.values || []));
+				});
+			};
+			if (c.sub) c.sub.forEach(function (s) { lines.push([s.name].concat(s.total || [])); });
+			else walk(c.groups, []);
+			if (!lines.length) lines.push([c.name].concat(c.total || []));
+			const depth = Math.max.apply(null, lines.map(function (l) { return l.length; })) - Math.max(measures.length, 1);
+			const head = [];
+			for (let i = 0; i < depth; i++) head.push(i ? "Group " + (i + 1) : c.name);
+			const text = [head.concat(measures.length ? measures : ["Value"])].concat(lines).map(function (l) { return l.map(csv_cell).join(","); }).join("\r\n");
+			const link = document.createElement("a");
+			link.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" }));
+			link.download = c.name.replace(/[^\w\- ]+/g, "").trim() + ".csv";
+			link.click();
+		};
+
+		$grid.on("click", ".ekka-tile-more", function (e) {
 			e.preventDefault();
 			e.stopPropagation();
-			const c = component_of($(this).closest(".ekka-tile"));
-			if (c) component_builder($select.val(), c.definition, load);
-		});
-		$grid.on("click", ".ekka-tile-remove", function (e) {
-			e.preventDefault();
-			e.stopPropagation();
-			const c = component_of($(this).closest(".ekka-tile"));
+			const $tile = $(this).closest(".ekka-tile");
+			const c = component_at($tile);
 			if (!c) return;
-			frappe.confirm("Remove the component " + esc(c.name) + "?", function () {
-				frappe.call({ method: BUILDER + "remove_component", args: { dashboard: $select.val(), component_id: c.id } }).then(load);
-			});
+			menu($(this), [
+				{ label: "Clone", run: function () { act("clone_component", { key: c.key }).then(load); } },
+				{
+					label: "Edit",
+					run: function () {
+						if (c.custom && c.definition) return component_builder(name, c.definition, load);
+						frappe.prompt([{ fieldtype: "Data", fieldname: "title", label: "Component Name", reqd: 1, default: c.name }], function (values) {
+							act("rename_component", { key: c.key, title: values.title }).then(load);
+						}, "Edit Component", "Save");
+					},
+				},
+				{
+					label: "Delete",
+					run: function () {
+						frappe.confirm("Delete the component " + esc(c.name) + " from this dashboard?", function () {
+							act("delete_component", { key: c.key }).then(load);
+						});
+					},
+				},
+				{ label: "Print", run: function () { print_tile($tile, c); } },
+				{
+					label: "Move to another Dashboard",
+					run: function () {
+						const others = dashboards.filter(function (d) { return d.name !== name && !d.deleted; });
+						frappe.prompt([{ fieldtype: "Select", fieldname: "to", label: "Dashboard", reqd: 1, options: others.map(function (d) { return d.label; }) }], function (values) {
+							const target = others.filter(function (d) { return d.label === values.to; })[0];
+							act("move_component", { key: c.key, to: target.name }).then(load);
+						}, "Move to another Dashboard", "Move");
+					},
+				},
+				{ label: "Download", run: function () { download_tile(c); } },
+				{ label: c.favourite ? "Remove from Favorites" : "Add as Favorite", run: function () { act("favourite_component", { key: c.key }).then(load); } },
+			]);
 		});
 		$grid.on("click", "[data-ekka-path]", function (e) {
 			e.stopPropagation();
 			const $tile = $(this).closest(".ekka-tile");
-			const args = { dashboard: $select.val(), path: $(this).attr("data-ekka-path") };
-			if ($tile.attr("data-ekka-id")) args.component_id = $tile.attr("data-ekka-id");
-			else args.index = $tile.attr("data-ekka-index");
+			const args = { dashboard: $tile.attr("data-ekka-source") || name, path: $(this).attr("data-ekka-path"), owner: owner || "" };
+			if ($tile.attr("data-ekka-id")) {
+				args.dashboard = name;
+				args.component_id = $tile.attr("data-ekka-id");
+			} else args.index = $tile.attr("data-ekka-index");
 			if ($(this).attr("data-ekka-sub") !== undefined) args.sub = $(this).attr("data-ekka-sub");
 			open_drill(args);
 		});
 
-		$select.on("change", load);
+		$picker.on("click", open_picker);
+		$owner.on("click", open_owner);
+		$details.on("click", function () { if (name) details(name); });
 		$refresh.on("click", load);
-		$add.on("click", function () { component_builder($select.val(), null, load); });
+		$add.on("click", function () { if (name) component_builder(name, null, load); });
 		$create.on("click", function () {
 			frappe.prompt([{ fieldtype: "Data", fieldname: "title", label: "Dashboard Name", reqd: 1 }], function (values) {
 				frappe.call({ method: BUILDER + "save_dashboard", args: { title: values.title } }).then(function (r) {
@@ -851,14 +1193,15 @@ frappe.provide("ekka_windows");
 				});
 			}, "Create Dashboard", "Save");
 		});
-		$delete.on("click", function () {
-			if (!current.custom) return;
-			frappe.confirm("Delete the dashboard " + esc(current.name) + "?", function () {
-				frappe.call({ method: BUILDER + "delete_view", args: { view_id: current.id } }).then(function () {
-					localStorage.removeItem("ekka_dashboard");
-					list();
-				});
-			});
+		$more.on("click", function () {
+			if (!name) return;
+			menu($more, [
+				{ label: "Add Dashboard Filters", run: open_owner },
+				{ label: "Clone", run: function () { clone(name); } },
+				{ label: "Reorder", run: reorder },
+				{ label: "View in Full Screen", run: function () { if ($main[0].requestFullscreen) $main[0].requestFullscreen(); } },
+				{ label: "Delete", run: function () { remove(name); } },
+			]);
 		});
 		list();
 	};

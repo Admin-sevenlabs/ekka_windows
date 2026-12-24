@@ -103,7 +103,10 @@ MODULES = {
 	"Accounts": {
 		"table": "tabCustomer",
 		"doctype": "Customer",
-		"fields": {"Created_Time": {"sql": _created(), "kind": "datetime"}},
+		"fields": {
+			"Created_Time": {"sql": _created(), "kind": "datetime"},
+			"Owner": {"sql": _owner("account_manager", "custom_zoho_owner")},
+		},
 	},
 	"Calls": {
 		"table": "tabSales Call",
@@ -121,6 +124,7 @@ MODULES = {
 		"fields": {
 			"Created_Time": {"sql": _created(), "kind": "datetime"},
 			"Start_DateTime": {"sql": "t.starts_on", "kind": "datetime"},
+			"Owner": {"sql": _owner("owner", "custom_zoho_owner")},
 		},
 	},
 	"Tasks": {
@@ -220,6 +224,25 @@ def _parse_moment(value):
 	# "2000-01-01T00:00:00+05:30" -> local date and time
 	text = str(value)[:19].replace("T", " ")
 	return datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+
+
+# ---------------------------------------------------------------- the user filter of a dashboard
+
+
+def owner_literal():
+	"""The user a dashboard is filtered to, as a quoted value safe inside a statement with placeholders."""
+	name = getattr(frappe.local, "ekka_analytics_owner", None)
+	if not name:
+		return None
+	return frappe.db.escape(name).replace("%", "%%")
+
+
+def _owner_condition(meta):
+	literal = owner_literal()
+	info = (meta.get("fields") or {}).get("Owner")
+	if not literal or not info:
+		return None
+	return "{0} = {1}".format(info["sql"], literal)
 
 
 # ---------------------------------------------------------------- conditions
@@ -403,6 +426,10 @@ def _run_component(component, now):
 	elif query.meta.get("base") and not query.includes_converted:
 		wheres.append(query.meta["base"])
 
+	owner_condition = _owner_condition(query.meta)
+	if owner_condition:
+		wheres.append(owner_condition)
+
 	if component.get("type") == "comparator":
 		# the month it is now and the three before it
 		first_month = _shift_months(now.replace(day=1), -3).strftime("%Y-%m")
@@ -522,29 +549,20 @@ def get_dashboards():
 	_check_access()
 	from ekka_windows.ekka_windows_core import analytics_builder
 
-	fixed = [{"name": d["name"], "components": len(d["components"])} for d in _spec()["dashboards"]]
-	return fixed + analytics_builder.custom_dashboards()
+	return analytics_builder.dashboard_list()
 
 
 @frappe.whitelist()
-def run_dashboard(name):
+def run_dashboard(name, owner=None):
 	_check_access()
 	from ekka_windows.ekka_windows_core import analytics_builder
 
 	now = now_datetime()
-	refreshed = now.strftime("%Y-%m-%d %H:%M:%S")
-	for dashboard in _spec()["dashboards"]:
-		if dashboard["name"] == name:
-			components = [_component_result(component, now) for component in dashboard["components"]]
-			for index, component in enumerate(components):
-				component["index"] = index
-			added = analytics_builder.custom_components(name, now, dashboard["components"])
-			return {"name": name, "refreshed": refreshed, "components": components + added}
-	added = analytics_builder.custom_components(name, now)
-	if added is not None:
-		view = analytics_builder._view("Dashboard", name)
-		return {"name": name, "refreshed": refreshed, "components": added, "custom": True, "id": view["id"]}
-	frappe.throw(_("Dashboard {0} was not found.").format(name))
+	out = analytics_builder.assemble(name, now, owner)
+	if out is None:
+		frappe.throw(_("Dashboard {0} was not found.").format(name))
+	out["refreshed"] = now.strftime("%Y-%m-%d %H:%M:%S")
+	return out
 
 
 # ---------------------------------------------------------------- reports

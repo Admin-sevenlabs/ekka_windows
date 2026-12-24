@@ -501,8 +501,301 @@ def custom_dashboards():
 	return [
 		{"name": view["title"], "components": len(view["definition"].get("components") or []), "custom": True, "id": view["id"]}
 		for view in _views("Dashboard")
-		if view["title"] not in fixed
+		if view["title"] not in fixed and view["title"] != ORDER_VIEW
 	]
+
+
+# ---------------------------------------------------------------- managing dashboards
+
+ORDER_VIEW = "__dashboard_order"
+OWNER_FIELDS = {
+	"Lead": "lead_owner", "Opportunity": "opportunity_owner", "Customer": "account_manager",
+	"Glass Order": "record_owner", "Sales Call": "call_owner", "Fabricator Lead": "record_owner",
+}
+
+
+def _dashboard(name):
+	"""(view or None, definition, settings) of a dashboard, fixed or made by a user."""
+	view = _view("Dashboard", name)
+	if not view and name not in _fixed_dashboard_names():
+		frappe.throw(_("Dashboard {0} was not found.").format(name))
+	definition = dict((view or {}).get("definition") or {})
+	definition.setdefault("components", [])
+	settings = dict(definition.get("settings") or {})
+	return view, definition, settings
+
+
+def _put(name, view, definition, settings):
+	definition["settings"] = settings
+	return _store("Dashboard", name, definition, view["id"] if view else None)
+
+
+def dashboard_list():
+	"""Every dashboard in the order the team keeps them, with its shown name and favourite mark."""
+	fixed = core._spec()["dashboards"]
+	views = {view["title"]: view for view in _views("Dashboard")}
+	order = ((views.get(ORDER_VIEW) or {}).get("definition") or {}).get("order") or []
+	rows = []
+	for dashboard in fixed:
+		settings = ((views.get(dashboard["name"]) or {}).get("definition") or {}).get("settings") or {}
+		rows.append({
+			"name": dashboard["name"], "label": settings.get("label") or dashboard["name"],
+			"favourite": bool(settings.get("favourite")), "deleted": bool(settings.get("deleted")),
+		})
+	for row in custom_dashboards():
+		settings = (views[row["name"]]["definition"] or {}).get("settings") or {}
+		rows.append({
+			"name": row["name"], "label": row["name"], "custom": True, "id": row["id"],
+			"favourite": bool(settings.get("favourite")), "deleted": False,
+		})
+	rank = {name: index for index, name in enumerate(order)}
+	rows.sort(key=lambda row: rank.get(row["name"], len(rank)))
+	return rows
+
+
+@frappe.whitelist()
+def owner_options():
+	"""The people a dashboard can be filtered to."""
+	core._check_access()
+	names = set(frappe.get_all(
+		"User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]}, pluck="full_name"
+	))
+	for doctype in ("Lead", "Opportunity"):
+		if frappe.get_meta(doctype).has_field("custom_zoho_owner"):
+			names.update(frappe.get_all(doctype, fields=["custom_zoho_owner"], distinct=True, pluck="custom_zoho_owner"))
+	return sorted(name for name in names if name)
+
+
+def _pack(entries):
+	"""Tiles in reading order, twelve columns wide."""
+	x = y = row_height = 0
+	for entry in entries:
+		grid = entry.get("grid") or {}
+		small = entry.get("type") == "kpi"
+		width = min(cint(grid.get("width")) or (3 if small else 4), 12)
+		height = cint(grid.get("height")) or (1 if small else 4)
+		if x + width > 12:
+			x, y, row_height = 0, y + row_height, 0
+		entry["grid"] = {"x": x, "y": y, "width": width, "height": height}
+		x += width
+		row_height = max(row_height, height)
+
+
+def assemble(name, now, owner=None):
+	"""The tiles of a dashboard after what the team hid, renamed, copied, moved in and reordered."""
+	spec = {dashboard["name"]: dashboard for dashboard in core._spec()["dashboards"]}
+	view = _view("Dashboard", name)
+	fixed = spec.get(name)
+	if not fixed and not view:
+		return None
+	settings = ((view or {}).get("definition") or {}).get("settings") or {}
+	owner = _text(owner) or None
+	frappe.local.ekka_analytics_owner = owner
+	try:
+		entries = []
+		hidden = set(settings.get("hidden") or [])
+		if fixed:
+			for index, component in enumerate(fixed["components"]):
+				key = "f{0}".format(index)
+				if key in hidden:
+					continue
+				result = core._component_result(component, now)
+				result.update({"index": index, "source": name, "key": key})
+				entries.append(result)
+		for ref in settings.get("refs") or []:
+			source = spec.get(ref.get("dashboard"))
+			index = cint(ref.get("index"))
+			if not source or index >= len(source["components"]):
+				continue
+			result = core._component_result(source["components"][index], now)
+			result.update({"index": index, "source": ref["dashboard"], "key": ref["id"], "ref": True})
+			if ref.get("title"):
+				result["name"] = ref["title"]
+			entries.append(result)
+		for result in custom_components(name, now, fixed["components"] if fixed else None) or []:
+			result["key"] = result["id"]
+			entries.append(result)
+	finally:
+		frappe.local.ekka_analytics_owner = None
+
+	titles = settings.get("titles") or {}
+	favourites = set(settings.get("favourites") or [])
+	for entry in entries:
+		if titles.get(entry["key"]):
+			entry["name"] = titles[entry["key"]]
+		entry["favourite"] = entry["key"] in favourites
+	order = settings.get("order") or []
+	if order:
+		rank = {key: index for index, key in enumerate(order)}
+		entries.sort(key=lambda entry: rank.get(entry["key"], len(rank)))
+	if order or hidden or settings.get("refs"):
+		_pack(entries)
+	out = {
+		"name": name, "label": settings.get("label") or name, "components": entries, "owner": owner,
+		"favourite": bool(settings.get("favourite")), "description": settings.get("description") or "",
+	}
+	if not fixed:
+		out.update({"custom": True, "id": view["id"]})
+	return out
+
+
+def _component_kind(name, definition, settings, key):
+	if any(c.get("id") == key for c in definition["components"]):
+		return "custom"
+	if any(r.get("id") == key for r in settings.get("refs") or []):
+		return "ref"
+	if key.startswith("f") and key[1:].isdigit() and name in _fixed_dashboard_names():
+		return "fixed"
+	frappe.throw(_("Not found."))
+
+
+def _ref_of(name, settings, key, kind):
+	if kind == "fixed":
+		return {"dashboard": name, "index": cint(key[1:])}
+	ref = [r for r in settings.get("refs") or [] if r.get("id") == key][0]
+	return {"dashboard": ref["dashboard"], "index": ref["index"]}
+
+
+def _shown_title(name, settings, key, kind, definition):
+	titles = settings.get("titles") or {}
+	if titles.get(key):
+		return titles[key]
+	if kind == "custom":
+		return [c for c in definition["components"] if c.get("id") == key][0].get("name")
+	ref = _ref_of(name, settings, key, kind)
+	if kind == "ref":
+		stored = [r for r in settings.get("refs") or [] if r.get("id") == key][0].get("title")
+		if stored:
+			return stored
+	for dashboard in core._spec()["dashboards"]:
+		if dashboard["name"] == ref["dashboard"]:
+			return dashboard["components"][cint(ref["index"])]["name"]
+	return ""
+
+
+def _drop(name, definition, settings, key, kind):
+	if kind == "custom":
+		definition["components"] = [c for c in definition["components"] if c.get("id") != key]
+	elif kind == "ref":
+		settings["refs"] = [r for r in settings.get("refs") or [] if r.get("id") != key]
+	else:
+		settings["hidden"] = sorted(set(settings.get("hidden") or []) | {key})
+	settings["order"] = [k for k in settings.get("order") or [] if k != key]
+
+
+@frappe.whitelist(methods=["POST"])
+def dashboard_action(dashboard, action, value=None):
+	"""What the menus of a dashboard and of its tiles do."""
+	core._check_access()
+	if isinstance(value, str) and value[:1] in ("{", "["):
+		value = json.loads(value)
+
+	if action == "order_dashboards":
+		view = _view("Dashboard", ORDER_VIEW)
+		names = [_text(name) for name in (value or [])]
+		_store("Dashboard", ORDER_VIEW, {"order": names}, view["id"] if view else None)
+		return True
+
+	view, definition, settings = _dashboard(dashboard)
+	fixed = dashboard in _fixed_dashboard_names()
+
+	if action in ("clone_component", "delete_component", "move_component", "rename_component", "favourite_component"):
+		data = value if isinstance(value, dict) else {"key": value}
+		key = str(data.get("key") or "")
+		kind = _component_kind(dashboard, definition, settings, key)
+		title = _shown_title(dashboard, settings, key, kind, definition)
+		if action == "rename_component":
+			new_title = _text(data.get("title"))
+			if not new_title:
+				frappe.throw(_("Enter a component name."))
+			if kind == "custom":
+				for component in definition["components"]:
+					if component.get("id") == key:
+						component["name"] = new_title
+			else:
+				settings["titles"] = dict(settings.get("titles") or {}, **{key: new_title})
+		elif action == "favourite_component":
+			marked = set(settings.get("favourites") or [])
+			marked.symmetric_difference_update({key})
+			settings["favourites"] = sorted(marked)
+		elif action == "delete_component":
+			_drop(dashboard, definition, settings, key, kind)
+		elif action == "clone_component":
+			copy_title = _text(title + " (Copy)")
+			if kind == "custom":
+				source = [c for c in definition["components"] if c.get("id") == key][0]
+				definition["components"].append(dict(source, id=frappe.generate_hash(length=10), name=copy_title))
+			else:
+				ref = _ref_of(dashboard, settings, key, kind)
+				settings["refs"] = (settings.get("refs") or []) + [dict(ref, id=frappe.generate_hash(length=10), title=copy_title)]
+		elif action == "move_component":
+			target = _text(data.get("to"))
+			if not target or target == dashboard:
+				frappe.throw(_("Choose another dashboard."))
+			target_view, target_definition, target_settings = _dashboard(target)
+			if kind == "custom":
+				source = [c for c in definition["components"] if c.get("id") == key][0]
+				target_definition["components"].append(source)
+			else:
+				ref = _ref_of(dashboard, settings, key, kind)
+				target_settings["refs"] = (target_settings.get("refs") or []) + [
+					dict(ref, id=frappe.generate_hash(length=10), title=title)
+				]
+			_put(target, target_view, target_definition, target_settings)
+			_drop(dashboard, definition, settings, key, kind)
+		_put(dashboard, view, definition, settings)
+		return True
+
+	if action == "reorder":
+		settings["order"] = [str(key) for key in (value or [])]
+	elif action == "details":
+		data = value or {}
+		label = _text(data.get("label"))
+		if not label:
+			frappe.throw(_("Enter a dashboard name."))
+		settings["description"] = _text(data.get("description"), 300)
+		if fixed:
+			settings["label"] = label
+		elif label != dashboard:
+			if label in _fixed_dashboard_names() or _view("Dashboard", label):
+				frappe.throw(_("A dashboard named {0} already exists.").format(label))
+			_store("Dashboard", label, dict(definition, settings=settings), view["id"])
+			return {"name": label}
+	elif action == "favourite":
+		settings["favourite"] = not settings.get("favourite")
+	elif action == "delete":
+		if not fixed:
+			frappe.delete_doc(VIEW, view["id"], ignore_permissions=True)
+			return True
+		settings["deleted"] = True
+	elif action == "restore":
+		settings["deleted"] = False
+	elif action == "clone":
+		title = _text(value)
+		if not title:
+			frappe.throw(_("Enter a dashboard name."))
+		if title in _fixed_dashboard_names() or _view("Dashboard", title):
+			frappe.throw(_("A dashboard named {0} already exists.").format(title))
+		refs = []
+		if fixed:
+			hidden = set(settings.get("hidden") or [])
+			spec = [d for d in core._spec()["dashboards"] if d["name"] == dashboard][0]
+			for index in range(len(spec["components"])):
+				key = "f{0}".format(index)
+				if key not in hidden:
+					refs.append({
+						"id": frappe.generate_hash(length=10), "dashboard": dashboard, "index": index,
+						"title": (settings.get("titles") or {}).get(key),
+					})
+		for ref in settings.get("refs") or []:
+			refs.append(dict(ref, id=frappe.generate_hash(length=10)))
+		components = [dict(c, id=frappe.generate_hash(length=10)) for c in definition["components"]]
+		_store("Dashboard", title, {"components": components, "settings": {"refs": refs}})
+		return {"name": title}
+	else:
+		frappe.throw(_("Not found."))
+	_put(dashboard, view, definition, settings)
+	return True
 
 
 def _clean_component(data):
@@ -555,7 +848,7 @@ def save_component(dashboard, definition):
 			break
 	else:
 		components.append(component)
-	_store("Dashboard", dashboard, {"components": components}, view["id"])
+	_store("Dashboard", dashboard, dict(view["definition"], components=components), view["id"])
 	return component["id"]
 
 
@@ -566,7 +859,7 @@ def remove_component(dashboard, component_id):
 	if not view:
 		frappe.throw(_("Dashboard {0} was not found.").format(dashboard))
 	components = [c for c in view["definition"].get("components") or [] if c.get("id") != component_id]
-	_store("Dashboard", dashboard, {"components": components}, view["id"])
+	_store("Dashboard", dashboard, dict(view["definition"], components=components), view["id"])
 	return True
 
 
@@ -583,6 +876,10 @@ def _run_custom_component(component, now):
 	module = _module(component["module"])
 	fields = _fields(module["doctype"])
 	wheres, params = _where(module, fields, component.get("filters"), now)
+	owner = core.owner_literal()
+	owner_field = fields.get(OWNER_FIELDS.get(module["doctype"]) or "")
+	if owner and owner_field:
+		wheres.append("{0} = {1}".format(owner_field["sql"], owner))
 	if component["fn"] == "sum":
 		info = _field(fields, component["field"])
 		measure_sql = "SUM({0})".format(info["sql"])
@@ -689,6 +986,10 @@ def _drill_custom(dashboard, component_id, path, start, size, now):
 	module = _module(component["module"])
 	fields = _fields(module["doctype"])
 	wheres, params = _where(module, fields, component.get("filters"), now)
+	owner = core.owner_literal()
+	owner_field = fields.get(OWNER_FIELDS.get(module["doctype"]) or "")
+	if owner and owner_field:
+		wheres.append("{0} = {1}".format(owner_field["sql"], owner))
 	criteria = _describe(fields, component.get("filters"))
 	extra = []
 	if component.get("group"):
@@ -752,6 +1053,9 @@ def _drill_fixed(dashboard, index, sub, path, start, size, now):
 	query = core.Query(component.get("module"), now)
 	doctype = query.meta["doctype"]
 	wheres = []
+	owner_condition = core._owner_condition(query.meta)
+	if owner_condition:
+		wheres.append(owner_condition)
 	criteria = []
 	extra = []
 	path = list(path or [])
@@ -823,10 +1127,11 @@ def _drill_fixed(dashboard, index, sub, path, start, size, now):
 
 
 @frappe.whitelist()
-def drill(dashboard, index=None, sub=None, component_id=None, path=None, start=0, size=PAGE_SIZE):
+def drill(dashboard, index=None, sub=None, component_id=None, path=None, start=0, size=PAGE_SIZE, owner=None):
 	"""The records behind a figure on a dashboard."""
 	core._check_access()
 	now = now_datetime()
+	frappe.local.ekka_analytics_owner = _text(owner) or None
 	path = json.loads(path) if isinstance(path, str) and path else (path or [])
 	if component_id:
 		return _drill_custom(dashboard, component_id, path, start, size, now)
