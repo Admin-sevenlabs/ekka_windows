@@ -32,11 +32,25 @@ frappe.provide("ekka_windows");
 		if (!rows.length) html += '<tr><td colspan="' + heads.length + '" class="ekka-tile-empty">No records found</td></tr>';
 		return html + "</tbody></table>";
 	};
-	const block = function (title, count, inner) {
+	const block = function (title, count, inner, action) {
 		return (
 			'<div class="ekka-stage-history"><div class="ekka-stage-history-title">' + esc(title) +
-			(count ? ' <span class="ekka-proj-count">' + count + "</span>" : "") + '</div><div class="ekka-rep-table">' + inner + "</div></div>"
+			(count ? ' <span class="ekka-proj-count">' + count + "</span>" : "") + (action || "") +
+			'</div><div class="ekka-rep-table">' + inner + "</div></div>"
 		);
+	};
+
+	// a new opportunity of this contact, under its account or its lead
+	const new_opportunity = function (frm) {
+		frappe.call({
+			method: "ekka_windows.ekka_windows_core.contacts.opportunity_party",
+			type: "POST",
+			args: { contact: frm.doc.name },
+			freeze: true,
+		}).then(function (r) {
+			if (!r.message) return;
+			frappe.new_doc("Opportunity", r.message);
+		});
 	};
 
 	const activities = function (tasks, meetings, calls) {
@@ -75,10 +89,15 @@ frappe.provide("ekka_windows");
 			const closed_count = d.closed_tasks.length + d.closed_meetings.length + d.closed_calls.length;
 			$box.html(
 				block("Notes", notes.length, table(["Note", "By", "On"], notes)) +
-				block("Opportunities", opportunities.length, table(["Opportunity Name", "Client ID", "Stage", "Total Amount", "Closing Date", "Opportunity Owner"], opportunities)) +
+				block("Opportunities", opportunities.length, table(["Opportunity Name", "Client ID", "Stage", "Total Amount", "Closing Date", "Opportunity Owner"], opportunities),
+					frappe.model.can_create("Opportunity") ? '<button class="btn btn-default btn-xs ekka-contact-new-opp">+ ' + __("New") + "</button>" : "") +
 				block("Open Activities", open_count, activities(d.open_tasks, d.open_meetings, d.open_calls)) +
 				block("Closed Activities", closed_count, activities(d.closed_tasks, d.closed_meetings, d.closed_calls))
 			);
+			$box.on("click", ".ekka-contact-new-opp", function (e) {
+				e.preventDefault();
+				new_opportunity(frm);
+			});
 			$box.on("click", ".ekka-contact-open", function (e) {
 				e.preventDefault();
 				frappe.set_route("Form", $(this).attr("data-doctype"), $(this).attr("data-name"));

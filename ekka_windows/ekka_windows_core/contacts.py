@@ -236,6 +236,90 @@ def related(contact):
 	}
 
 
+# ---------------------------------------------------------------- a new opportunity for a contact
+
+
+def _linked(contact, doctype):
+	return frappe.db.get_value(
+		"Dynamic Link", {"parenttype": "Contact", "parent": contact, "link_doctype": doctype}, "link_name"
+	)
+
+
+def _lead_for_contact(doc):
+	"""A converted lead standing behind a contact that has neither a lead nor an account."""
+	from ekka_windows.ekka_windows_core.leads import clean_mobile
+
+	mobile = clean_mobile(doc.mobile_no or doc.phone)
+	if mobile:
+		existing = frappe.db.get_value("Lead", {"mobile_no": mobile}, "name")
+		if existing:
+			return existing, False
+	lead = frappe.new_doc("Lead")
+	lead.update({
+		"salutation": doc.salutation,
+		"first_name": doc.first_name or doc.name,
+		"last_name": doc.last_name,
+		"mobile_no": mobile,
+		"email_id": doc.email_id if doc.email_id and not frappe.db.exists("Lead", {"email_id": doc.email_id}) else None,
+	})
+	for field, value in (
+		("custom_converted", 1), ("custom_lead_status", "Lead"), ("utm_source", doc.get("custom_lead_source")),
+		("custom_description", doc.get("custom_description")), ("custom_location", doc.get("custom_mailing_street")),
+		("city", doc.get("custom_mailing_city")),
+	):
+		if value and lead.meta.has_field(field):
+			lead.set(field, value)
+	# the lead belongs to this contact: no second contact is made for it
+	lead.create_contact = lambda: doc
+	lead.flags.ignore_mandatory = True
+	lead.insert(ignore_permissions=True)
+	return lead.name, True
+
+
+@frappe.whitelist(methods=["POST"])
+def opportunity_party(contact):
+	"""Where a new opportunity of this contact belongs: its account, else its lead."""
+	doc = frappe.get_doc("Contact", contact)
+	doc.check_permission("read")
+	if not frappe.has_permission("Opportunity", "create"):
+		frappe.throw(frappe._("You are not allowed to create an opportunity."), frappe.PermissionError)
+
+	account = _linked(contact, "Customer")
+	lead = _linked(contact, "Lead")
+	if not account and not lead:
+		earlier = frappe.db.get_value(
+			"Opportunity", {"contact_person": contact}, ["opportunity_from", "party_name"], order_by="creation desc", as_dict=True
+		)
+		if earlier and earlier.party_name and frappe.db.exists(earlier.opportunity_from, earlier.party_name):
+			if earlier.opportunity_from == "Customer":
+				account = earlier.party_name
+			else:
+				lead = earlier.party_name
+	if not account and not lead:
+		lead, made = _lead_for_contact(doc)
+		if not made and not _linked(contact, "Lead"):
+			doc.append("links", {"link_doctype": "Lead", "link_name": lead})
+			doc.save(ignore_permissions=True)
+
+	values = {
+		"opportunity_from": "Customer" if account else "Lead",
+		"party_name": account or lead,
+		"title": doc.full_name or contact,
+		"custom_mobile": doc.mobile_no or doc.phone,
+	}
+	values.update(contact_values(contact))
+	if lead and not account:
+		source = frappe.db.get_value("Lead", lead, ["custom_client_id", "custom_location", "state", "utm_source"], as_dict=True) or {}
+		values.update({
+			"custom_client_id": source.get("custom_client_id"),
+			"custom_location": source.get("custom_location"),
+			"state": source.get("state"),
+			"utm_source": source.get("utm_source"),
+		})
+	meta = frappe.get_meta("Opportunity")
+	return {key: value for key, value in values.items() if value and meta.has_field(key)}
+
+
 # ---------------------------------------------------------------- records brought over earlier
 
 
