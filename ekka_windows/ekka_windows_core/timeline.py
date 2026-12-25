@@ -146,6 +146,8 @@ def history(doctype, name):
 			link=link.group(1) if link else None,
 		)
 
+	_activities(doctype, name, doc, rows, add)
+
 	names = {}
 	for row in rows:
 		by = row["by"] or ""
@@ -155,3 +157,62 @@ def history(doctype, name):
 		row["by"] = names[by]
 	rows.sort(key=lambda row: row["at"], reverse=True)
 	return rows
+
+
+def _have(doctype, fields):
+	meta = frappe.get_meta(doctype)
+	return [f for f in fields if f in ("name", "owner", "creation") or meta.has_field(f)]
+
+
+def _check_in_row(event, add, with_subject):
+	"""Who reached the meeting and where, with the map link; older check-ins only have the two coordinates."""
+	if not event.get("custom_check_in_time"):
+		return
+	link = event.get("custom_check_in_map")
+	latitude, longitude = event.get("custom_latitude"), event.get("custom_longitude")
+	if not link and (latitude or longitude):
+		link = "https://www.google.com/maps?q={0},{1}".format(latitude, longitude)
+	place = event.get("custom_check_in_location") or (
+		"{0}, {1}".format(latitude, longitude) if (latitude or longitude) else ""
+	)
+	by = event.get("custom_check_in_by") or event.owner
+	text = _("{0} checked in at {1}").format(by, place) if place else _("{0} checked in").format(by)
+	if with_subject:
+		text += " ({0}: {1})".format(_("Meeting"), event.get("subject") or event.name)
+	add(event.custom_check_in_time, by, text, link=link)
+
+
+def _activities(doctype, name, doc, rows, add):
+	"""Meetings and calls of the record, and where each meeting was checked in."""
+	event_fields = _have("Event", [
+		"name", "owner", "creation", "subject", "custom_check_in_time", "custom_check_in_by",
+		"custom_check_in_location", "custom_check_in_map", "custom_latitude", "custom_longitude",
+	])
+	if doctype == "Event":
+		# a check-in made before the place name was kept has no note of its own
+		if not any(row.get("link") for row in rows):
+			_check_in_row(doc, add, with_subject=False)
+		return
+
+	events = set(frappe.get_all(
+		"Event Participants",
+		filters={"reference_doctype": doctype, "reference_docname": name, "parenttype": "Event"},
+		pluck="parent", limit_page_length=200,
+	))
+	if frappe.get_meta("Event").has_field("reference_docname"):
+		events.update(frappe.get_all(
+			"Event", filters={"reference_doctype": doctype, "reference_docname": name}, pluck="name", limit_page_length=200
+		))
+	if events:
+		for event in frappe.get_all("Event", filters={"name": ["in", list(events)]}, fields=event_fields):
+			add(event.creation, event.owner, "{0}: {1}".format(_("Meeting added"), event.get("subject") or event.name))
+			_check_in_row(event, add, with_subject=True)
+
+	if frappe.db.exists("DocType", "Sales Call") and frappe.get_meta("Sales Call").has_field("reference_name"):
+		for call in frappe.get_all(
+			"Sales Call",
+			filters={"reference_doctype": doctype, "reference_name": name},
+			fields=_have("Sales Call", ["name", "owner", "creation", "subject"]),
+			limit_page_length=200,
+		):
+			add(call.creation, call.owner, "{0}: {1}".format(_("Call logged"), call.get("subject") or call.name))

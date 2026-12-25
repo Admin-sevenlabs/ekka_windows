@@ -935,3 +935,4 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 /* Home: the dashboard tiles a user added */
 .ekka-home { margin: 0 0 22px; }
 .ekka-home-title { font-size: 15px; font-weight: 600; margin: 4px 0 10px; }
+.ekka-tl-link { font-size: 12px; word-break: break-all; margin-top: 2px; }

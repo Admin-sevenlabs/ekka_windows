@@ -21,7 +21,8 @@ frappe.provide("ekka_windows");
 			text = "<b>" + esc(row.field) + "</b> " + __("was updated from") + " " + value(row.old) + " " + __("to") + " " + value(row.new);
 		} else {
 			text = esc(row.text);
-			if (row.link) text += ' <a href="' + esc(row.link) + '" target="_blank" rel="noopener">' + __("Open map") + "</a>";
+			// the location link is shown in full, so it can be read, opened or copied
+			if (row.link) text += '<div class="ekka-tl-link"><a href="' + esc(row.link) + '" target="_blank" rel="noopener">' + esc(row.link) + "</a></div>";
 		}
 		return '<div class="ekka-tl-row"><div class="ekka-tl-time">' + esc(time(row.at)) + '</div><div class="ekka-tl-dot"></div>' +
 			'<div class="ekka-tl-body"><div class="ekka-tl-text">' + text + '</div><div class="ekka-tl-by">' + __("by") + " " + esc(row.by) + " " + esc(day(row.at)) + "</div></div></div>";
