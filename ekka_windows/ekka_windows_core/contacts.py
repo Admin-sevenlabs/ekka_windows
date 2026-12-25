@@ -390,3 +390,43 @@ def link_earlier_records(rows):
 			frappe.db.set_value("Contact", contact, values, update_modified=False)
 			done["contacts"] += 1
 	return done
+
+
+# one typed field -> (table behind it, column of the table, mark of the row the field shows)
+SINGLE_FIELDS = {
+	"email_id": ("email_ids", "email_id", "is_primary"),
+	"mobile_no": ("phone_nos", "phone", "is_primary_mobile_no"),
+	"phone": ("phone_nos", "phone", "is_primary_phone"),
+}
+
+
+def single_fields(doc, method=None):
+	"""Email, Mobile and Phone are typed as one field each, as in the earlier CRM; the tables behind them follow."""
+	if frappe.flags.in_import or frappe.flags.in_migrate:
+		return
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	for field, (table, column, mark) in SINGLE_FIELDS.items():
+		value = (doc.get(field) or "").strip()
+		rows = doc.get(table) or []
+		if doc.is_new():
+			changed = bool(value) and not any((row.get(column) or "").strip() == value for row in rows)
+		else:
+			changed = before is not None and value != (before.get(field) or "").strip()
+		if not changed:
+			continue
+		shown = next((row for row in rows if row.get(mark)), None)
+		if not value:
+			if shown:
+				doc.remove(shown)
+			continue
+		same = next((row for row in rows if (row.get(column) or "").strip() == value), None)
+		others = [m for _t, _c, m in SINGLE_FIELDS.values() if m != mark and _t == table]
+		for row in rows:
+			row.set(mark, 0)
+		if same:
+			same.set(mark, 1)
+		elif shown and not any(shown.get(other) for other in others):
+			shown.set(column, value)
+			shown.set(mark, 1)
+		else:
+			doc.append(table, {column: value, mark: 1})

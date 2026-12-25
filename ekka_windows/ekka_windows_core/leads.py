@@ -71,15 +71,40 @@ def before_insert_lead(doc, method=None):
 	assign_client_id(doc)
 
 
+def _same_mobile(doctype, field, mobile, name, fields):
+	"""Other records of the list that carry this mobile, however it was typed in them."""
+	rows = frappe.get_all(
+		doctype,
+		filters={field: ["like", "%" + mobile[-5:]], "name": ["!=", name or ""]},
+		fields=["name", field, *fields],
+		limit_page_length=200,
+	)
+	return [row for row in rows if clean_mobile(row.get(field)) == mobile]
+
+
+def _refuse_duplicate(doctype, row, label):
+	frappe.throw(
+		_("{0} {1} already has this mobile number. A mobile number is used only once.").format(
+			_(doctype), frappe.bold("{0} ({1})".format(label or row.name, row.name))
+		),
+		title=_("Duplicate mobile number"),
+	)
+
+
 def validate_lead(doc, method=None):
 	lock_owner(doc)
-	if _from_earlier_crm(doc):
+	if _loading() or (doc.get("custom_zoho_id") and doc.is_new()):
 		return
 	if doc.get("mobile_no") and (doc.is_new() or doc.has_value_changed("mobile_no")):
 		mobile = clean_mobile(doc.mobile_no)
 		if not mobile:
 			frappe.throw(_("Mobile must be a valid 10-digit number."), title=_("Check the mobile number"))
 		doc.mobile_no = mobile
+		# as in the earlier CRM, two leads never share a mobile number
+		for row in _same_mobile("Lead", "mobile_no", mobile, doc.name, ["lead_name"]):
+			_refuse_duplicate("Lead", row, row.lead_name)
+	if doc.get("custom_zoho_id"):
+		return
 	status = doc.get("custom_lead_status")
 	if status in RETIRED_STATUS and (doc.is_new() or doc.has_value_changed("custom_lead_status")):
 		# closing the lost lead form puts back the status the lead had before
@@ -100,6 +125,15 @@ def validate_opportunity_mobile(doc, method=None):
 		if not mobile:
 			_refuse_mobile()
 		doc.custom_mobile = mobile
+		if _loading():
+			return
+		# a mobile number belongs to one customer: further opportunities of that customer may carry it
+		mine = {doc.get("party_name"), doc.get("custom_client_id"), doc.get("contact_person")} - {None, ""}
+		for row in _same_mobile(
+			"Opportunity", "custom_mobile", mobile, doc.name, ["title", "party_name", "custom_client_id", "contact_person"]
+		):
+			if not mine & {row.party_name, row.custom_client_id, row.contact_person}:
+				_refuse_duplicate("Opportunity", row, row.title)
 
 
 def validate_contact_mobile(doc, method=None):

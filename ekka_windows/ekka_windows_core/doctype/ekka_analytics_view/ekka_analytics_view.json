@@ -22,7 +22,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Kind",
-   "options": "Report\nDashboard",
+   "options": "Report\nDashboard\nKanban",
    "reqd": 1
   },
   {
@@ -32,7 +32,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-08 15:00:00",
+ "modified": "2026-12-25 15:00:00",
  "modified_by": "Administrator",
  "module": "Ekka Windows Core",
  "name": "Ekka Analytics View",

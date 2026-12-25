@@ -14,19 +14,18 @@ ekka_windows.render_board = function (page) {
 	const pipeline = frappe.boot.ekka_pipeline || [];
 	const esc = frappe.utils.escape_html;
 	const $main = $(page.main || page.body || page).empty();
+	const PALETTE = ["#1b2a5c", "#2e7d32", "#c9630a", "#6a1b9a", "#00838f", "#ad1457", "#4e342e", "#37474f"];
+	const PLAIN = "#e2e6e9";
+	const API = "ekka_windows.ekka_windows_core.board.";
 
 	// every stage is on the board from the start, so a card can be taken straight to a won or lost stage
-	const state = { category: "All", mine: false, rows: [], shown: {}, measure: "opportunity_amount" };
+	const state = { category: "All", mine: false, rows: [], labels: {}, shown: {}, views: [], view: null, info: {}, choices: {} };
 
 	const $toolbar = $('<div class="ekka-board-toolbar"></div>').appendTo($main);
-	// the three views of the board: the stage total is the Total Amount or the Pending Amount
-	const $view = $(
-		'<select class="form-control input-sm" style="width:auto">' +
-			'<option value="opportunity_amount">Stage View</option>' +
-			'<option value="custom_pending_amount">Pending Amount</option>' +
-			'<option value="opportunity_amount:total">Total Amount</option>' +
-			"</select>"
-	).appendTo($toolbar);
+	// the kanban views of the board: what the columns are, what is totalled and what a card shows
+	const $view = $('<select class="form-control input-sm ekka-board-view" style="width:auto"></select>').appendTo($toolbar);
+	const $edit = $('<button class="btn btn-default btn-sm ekka-board-edit" title="Edit kanban view">&#9998;</button>').appendTo($toolbar).hide();
+	const $create = $('<button class="btn btn-default btn-sm ekka-board-new">+ Kanban View</button>').appendTo($toolbar).hide();
 	const $category = $(
 		'<select class="form-control input-sm" style="width:auto">' +
 			'<option value="All">All stages</option>' +
@@ -53,65 +52,96 @@ ekka_windows.render_board = function (page) {
 			return state.category === "All" || s.category === state.category;
 		});
 	};
-
 	const money = function (value) {
 		return format_currency(value || 0, "INR", 0);
 	};
+	const by_stage_field = function () { return state.view.categorize === "sales_stage"; };
+
+	// the columns of the chosen view
+	const columns = function () {
+		const single = state.view.header === "single";
+		if (by_stage_field()) {
+			return stages_in_view().map(function (s) {
+				return { key: s.stage, label: s.stage, colour: single ? PLAIN : s.colour, probability: s.probability };
+			});
+		}
+		const df = state.info[state.view.categorize] || {};
+		let keys;
+		if (df.fieldtype === "Select") {
+			keys = String(df.options || "").split("\n").filter(function (o) { return o; });
+		} else {
+			keys = [];
+			state.rows.forEach(function (row) {
+				const v = row[state.view.categorize];
+				if (v && keys.indexOf(v) === -1) keys.push(v);
+			});
+			keys.sort(function (x, y) { return String(state.labels[x] || x).localeCompare(String(state.labels[y] || y)); });
+		}
+		if (state.rows.some(function (row) { return !row[state.view.categorize]; })) keys.push("");
+		return keys.map(function (key, i) {
+			return { key: key, label: key ? (state.labels[key] || key) : __("None"), colour: single ? PLAIN : PALETTE[i % PALETTE.length] };
+		});
+	};
+
+	const shown_value = function (row, fieldname) {
+		const df = state.info[fieldname] || {};
+		const value = row[fieldname];
+		if (value === null || value === undefined || value === "") return "";
+		if (fieldname === "sales_stage") {
+			const stage = pipeline.filter(function (p) { return p.stage === value; })[0] || { colour: "#8d99a6" };
+			return '<span class="ekka-card-stage" style="background:' + stage.colour + ";color:" + ekka_windows.text_colour_for(stage.colour) + '">' + esc(value) + "</span>";
+		}
+		if (df.fieldtype === "Currency") {
+			if (!flt(value)) return "";
+			return (fieldname === "opportunity_amount" ? "" : esc(df.label) + ": ") + esc(money(value));
+		}
+		if (df.fieldtype === "Datetime") return esc(frappe.datetime.str_to_user(value).slice(0, 16));
+		if (df.fieldtype === "Date") return esc(frappe.datetime.str_to_user(value));
+		if (df.fieldtype === "Check") return esc(df.label) + ": " + (cint(value) ? __("Yes") : __("No"));
+		if (df.fieldtype === "Link" && df.options === "User") return esc(state.labels[value] || value);
+		if (df.fieldtype === "Float" || df.fieldtype === "Int" || df.fieldtype === "Percent") return esc(df.label) + ": " + esc(value);
+		return esc(value);
+	};
 
 	const card_html = function (row) {
-		const stage = pipeline.filter(function (p) { return p.stage === row.sales_stage; })[0] || { colour: "#8d99a6" };
-		const lines = [];
-		if (row.custom_mobile) lines.push(esc(row.custom_mobile));
-		if (row.description) lines.push(esc(row.description));
-		lines.push(
-			'<span class="ekka-card-stage" style="background:' + stage.colour + ";color:" + ekka_windows.text_colour_for(stage.colour) + '">' +
-			esc(row.sales_stage) + "</span>"
-		);
-		if (row.custom_client_id) lines.push(esc(row.custom_client_id));
-		if (row.account) lines.push(esc(row.account));
-		if (row.owner_name) lines.push(esc(row.owner_name));
-		const amount = row[state.measure];
-		if (amount) lines.push((state.measure === "custom_pending_amount" ? "Pending " : "") + esc(money(amount)));
-		if (row.modified) lines.push(esc(frappe.datetime.str_to_user(row.modified).slice(0, 16)));
+		const lines = (state.view.fields || []).map(function (f) { return shown_value(row, f); }).filter(function (l) { return l; });
 		return (
 			'<div class="ekka-board-card" draggable="true" data-name="' + esc(row.name) + '">' +
 			'<a class="ekka-card-title" href="/desk/opportunity/' + encodeURIComponent(row.name) + '">' +
 			esc(row.title || row.name) +
 			"</a>" +
-			lines
-				.map(function (line) {
-					return '<div class="ekka-card-line">' + line + "</div>";
-				})
-				.join("") +
+			lines.map(function (line) { return '<div class="ekka-card-line">' + line + "</div>"; }).join("") +
 			"</div>"
 		);
 	};
 
 	const render = function () {
-		const by_stage = {};
+		const field = state.view.categorize;
+		const measure = state.view.aggregate;
+		const groups = {};
 		state.rows.forEach(function (row) {
-			(by_stage[row.sales_stage] = by_stage[row.sales_stage] || []).push(row);
+			const key = row[field] || "";
+			(groups[key] = groups[key] || []).push(row);
 		});
 
 		let total_count = 0;
 		let total_amount = 0;
 		$board.empty();
 
-		stages_in_view().forEach(function (stage) {
-			const rows = by_stage[stage.stage] || [];
-			const amount = rows.reduce(function (sum, row) {
-				return sum + (row[state.measure] || 0);
-			}, 0);
+		columns().forEach(function (col) {
+			const rows = groups[col.key] || [];
+			const amount = rows.reduce(function (sum, row) { return sum + flt(row[measure]); }, 0);
 			total_count += rows.length;
 			total_amount += amount;
 
-			const limit = state.shown[stage.stage] || ekka_windows.CARD_LIMIT;
-			const $col = $('<div class="ekka-board-col"></div>').attr("data-stage", stage.stage).appendTo($board);
+			const limit = state.shown[col.key] || ekka_windows.CARD_LIMIT;
+			const $col = $('<div class="ekka-board-col"></div>').attr("data-key", col.key).appendTo($board);
 			$('<div class="ekka-board-col-head"></div>')
-				.css({ background: stage.colour, color: ekka_windows.text_colour_for(stage.colour) })
+				.css({ background: col.colour, color: ekka_windows.text_colour_for(col.colour) })
 				.html(
-					esc(stage.stage) +
-						' <span class="ekka-board-count">' + rows.length + "</span> &middot; " + stage.probability + "%" +
+					esc(col.label) +
+						' <span class="ekka-board-count">' + rows.length + "</span>" +
+						(col.probability !== undefined ? " &middot; " + col.probability + "%" : "") +
 						'<div class="ekka-board-col-meta">' + esc(money(amount)) + "</div>"
 				)
 				.appendTo($col);
@@ -126,37 +156,170 @@ ekka_windows.render_board = function (page) {
 						.text("Show more (" + (rows.length - limit) + " more)")
 						.appendTo($cards)
 						.on("click", function () {
-							state.shown[stage.stage] = limit + ekka_windows.CARD_LIMIT * 2;
+							state.shown[col.key] = limit + ekka_windows.CARD_LIMIT * 2;
 							render();
 						});
 				}
 			}
 		});
 
-		$summary.text(total_count + " opportunities · " + money(total_amount));
+		const total_label = (state.info[measure] || {}).label || "";
+		$summary.text(total_count + " opportunities · " + total_label + " " + money(total_amount));
 	};
 
 	const load = function () {
-		const stages = stages_in_view().map(function (s) {
-			return s.stage;
-		});
+		const stages = stages_in_view().map(function (s) { return s.stage; });
+		const fields = (state.view.fields || []).concat([state.view.categorize, state.view.aggregate]);
 		$board.html('<div class="ekka-board-empty">Loading…</div>');
 		return frappe
-			.call({
-				method: "ekka_windows.ekka_windows_core.pipeline.board_rows",
-				args: { stages: JSON.stringify(stages), mine: state.mine ? 1 : 0 },
-			})
+			.call({ method: API + "rows", args: { stages: JSON.stringify(stages), mine: state.mine ? 1 : 0, fields: JSON.stringify(fields) } })
 			.then(function (r) {
-				state.rows = r.message || [];
+				const data = r.message || {};
+				state.rows = data.rows || [];
+				state.labels = data.labels || {};
 				render();
 			});
 	};
 
-	const move = function (name, stage, verified) {
-		const row = state.rows.find(function (x) {
-			return x.name === name;
+	// ------------------------------------------------------------ kanban views
+
+	const VIEW_KEY = "ekka_board_view";
+	const fill_views = function (keep) {
+		$view.empty();
+		state.views.forEach(function (v) { $("<option></option>").attr("value", v.name).text(v.name).appendTo($view); });
+		const wanted = keep || localStorage.getItem(VIEW_KEY);
+		state.view = state.views.filter(function (v) { return v.name === wanted; })[0] || state.views[0];
+		$view.val(state.view.name);
+		$edit.toggle(!!state.choices.can_edit);
+		$create.toggle(!!state.choices.can_edit);
+	};
+	const load_views = function (keep) {
+		return frappe.call({ method: API + "views" }).then(function (r) {
+			const data = r.message || {};
+			state.views = data.views || [];
+			state.choices = data;
+			state.info = {};
+			(data.fields || []).forEach(function (f) { state.info[f.fieldname] = f; });
+			fill_views(keep);
 		});
-		if (!row || row.sales_stage === stage) return Promise.resolve();
+	};
+
+	// Kanban View - Settings: name, Categorize By, Aggregate By, Header Style, and the fields of a card
+	const settings = function (view, is_new) {
+		let chosen = (view.fields || []).slice();
+		const options = function (rows) { return rows.map(function (f) { return { value: f.fieldname, label: f.label }; }); };
+		const d = new frappe.ui.Dialog({
+			title: __("Kanban View - Settings"),
+			fields: [
+				{ fieldname: "name", label: __("Kanban View Name"), fieldtype: "Data", reqd: 1 },
+				{ fieldname: "categorize", label: __("Categorize By"), fieldtype: "Select", reqd: 1, options: options(state.choices.categorize || []) },
+				{ fieldname: "aggregate", label: __("Aggregate By"), fieldtype: "Select", reqd: 1, options: options(state.choices.aggregate || []) },
+				{ fieldname: "header", label: __("Header Style"), fieldtype: "Select", options: [{ value: "multi", label: __("Multi Color") }, { value: "single", label: __("Single Color") }] },
+				{ fieldname: "picker", fieldtype: "HTML" },
+			],
+			primary_action_label: __("Save"),
+			primary_action: function (v) {
+				frappe.call({
+					method: API + "save_view",
+					type: "POST",
+					args: { view: JSON.stringify({ name: v.name, categorize: v.categorize, aggregate: v.aggregate, header: v.header, fields: chosen }), previous: is_new ? null : view.name },
+					callback: function (r) {
+						if (!r.message) return;
+						d.hide();
+						localStorage.setItem(VIEW_KEY, r.message);
+						load_views(r.message).then(function () { state.shown = {}; load(); });
+					},
+				});
+			},
+		});
+		const $picker = d.fields_dict.picker.$wrapper;
+		const draw = function (search) {
+			const term = String(search || "").toLowerCase();
+			const all = state.choices.fields || [];
+			const available = all.filter(function (f) {
+				return chosen.indexOf(f.fieldname) === -1 && (!term || f.label.toLowerCase().indexOf(term) !== -1);
+			});
+			$picker.html(
+				'<div class="ekka-kv-title">' + __("Select Fields") + '</div><div class="ekka-kv-cols">' +
+				'<div class="ekka-kv-col"><div class="ekka-kv-head">' + __("Available") + "</div>" +
+				'<input class="form-control input-sm ekka-kv-search" placeholder="' + __("Search") + '" value="' + esc(search || "") + '">' +
+				'<div class="ekka-kv-list">' + available.map(function (f) {
+					return '<div class="ekka-kv-item ekka-kv-add" data-f="' + esc(f.fieldname) + '">' + esc(f.label) + "<span>+</span></div>";
+				}).join("") + "</div></div>" +
+				'<div class="ekka-kv-col"><div class="ekka-kv-head">' + __("Selected") + "</div>" +
+				'<div class="ekka-kv-list"><div class="ekka-kv-item ekka-kv-fixed">' + __("Opportunity Name") + " *</div>" + chosen.map(function (name, i) {
+					return '<div class="ekka-kv-item" data-i="' + i + '">' + esc((state.info[name] || {}).label || name) +
+						'<span><a href="#" class="ekka-kv-up">&uarr;</a><a href="#" class="ekka-kv-down">&darr;</a><a href="#" class="ekka-kv-drop">&times;</a></span></div>';
+				}).join("") + "</div></div></div>"
+			);
+		};
+		$picker.on("input", ".ekka-kv-search", function () {
+			const text = $(this).val();
+			draw(text);
+			const el = $picker.find(".ekka-kv-search")[0];
+			el.focus();
+			el.setSelectionRange(text.length, text.length);
+		});
+		$picker.on("click", ".ekka-kv-add", function () {
+			if (chosen.length >= 12) return frappe.show_alert({ message: __("A card shows at most 12 fields."), indicator: "orange" });
+			chosen.push($(this).attr("data-f"));
+			draw($picker.find(".ekka-kv-search").val());
+		});
+		$picker.on("click", ".ekka-kv-up, .ekka-kv-down, .ekka-kv-drop", function (e) {
+			e.preventDefault();
+			const i = cint($(this).closest(".ekka-kv-item").attr("data-i"));
+			if ($(this).hasClass("ekka-kv-drop")) chosen.splice(i, 1);
+			else {
+				const j = $(this).hasClass("ekka-kv-up") ? i - 1 : i + 1;
+				if (j < 0 || j >= chosen.length) return;
+				const moved = chosen.splice(i, 1)[0];
+				chosen.splice(j, 0, moved);
+			}
+			draw($picker.find(".ekka-kv-search").val());
+		});
+		if (!is_new && state.views.length > 1) {
+			d.set_secondary_action_label(__("Delete"));
+			d.set_secondary_action(function () {
+				frappe.confirm(__("Delete the kanban view {0}?", [esc(view.name)]), function () {
+					frappe.call({
+						method: API + "delete_view",
+						type: "POST",
+						args: { name: view.name },
+						callback: function () {
+							d.hide();
+							localStorage.removeItem(VIEW_KEY);
+							load_views().then(function () { state.shown = {}; load(); });
+						},
+					});
+				});
+			});
+		}
+		d.show();
+		d.set_values({ name: is_new ? "" : view.name, categorize: view.categorize, aggregate: view.aggregate, header: view.header || "multi" });
+		draw("");
+	};
+
+	// ------------------------------------------------------------ moving a card
+
+	const move = function (name, key, verified) {
+		const row = state.rows.find(function (x) { return x.name === name; });
+		const field = state.view.categorize;
+		if (!row || (row[field] || "") === key) return Promise.resolve();
+		if (!by_stage_field()) {
+			const before = row[field];
+			row[field] = key;
+			render();
+			return frappe
+				.call({ method: "frappe.client.set_value", args: { doctype: "Opportunity", name: name, fieldname: field, value: key } })
+				.then(function () {
+					frappe.show_alert({ message: __("Moved to {0}", [key ? (state.labels[key] || key) : __("None")]), indicator: "green" });
+				})
+				.catch(function () {
+					row[field] = before;
+					render();
+				});
+		}
+		const stage = key;
 		const target = pipeline.filter(function (s) { return s.stage === stage; })[0];
 		// a won or lost stage first asks to verify the amount and closing date, as on the opportunity page
 		if (target && (target.category === "Won" || target.category === "Lost") && !verified && ekka_windows.verify_stage_details) {
@@ -211,7 +374,7 @@ ekka_windows.render_board = function (page) {
 		$board.find(".ekka-drop-target").not(this).removeClass("ekka-drop-target");
 		$(this).addClass("ekka-drop-target");
 	});
-	// stages off screen: the board scrolls sideways while a card is held near its left or right edge
+	// columns off screen: the board scrolls sideways while a card is held near its left or right edge
 	$board.on("dragover", function (e) {
 		const box = $board[0].getBoundingClientRect();
 		const x = e.originalEvent.clientX;
@@ -222,12 +385,19 @@ ekka_windows.render_board = function (page) {
 		e.preventDefault();
 		$(this).removeClass("ekka-drop-target");
 		const name = e.originalEvent.dataTransfer.getData("text/plain");
-		if (name) move(name, $(this).attr("data-stage"));
+		if (name) move(name, $(this).attr("data-key") || "");
 	});
 
 	$view.on("change", function () {
-		state.measure = $(this).val().split(":")[0];
-		render();
+		const name = $(this).val();
+		state.view = state.views.filter(function (v) { return v.name === name; })[0] || state.views[0];
+		localStorage.setItem(VIEW_KEY, state.view.name);
+		state.shown = {};
+		load();
+	});
+	$edit.on("click", function () { settings(state.view, false); });
+	$create.on("click", function () {
+		settings({ name: "", categorize: "sales_stage", aggregate: state.view.aggregate, header: "multi", fields: (state.view.fields || []).slice() }, true);
 	});
 	$category.on("change", function () {
 		state.category = $(this).val();
@@ -243,7 +413,7 @@ ekka_windows.render_board = function (page) {
 		frappe.set_route("List", "Opportunity");
 	});
 
-	return load();
+	return load_views().then(load);
 };
 
 // the Opportunities list offers the kanban view beside the list

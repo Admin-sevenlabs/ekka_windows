@@ -229,16 +229,56 @@ def check_in(event, latitude, longitude):
 	if not (-90 <= latitude <= 90 and -180 <= longitude <= 180) or not (latitude or longitude):
 		frappe.throw(_("The location could not be read."))
 	me = frappe.session.user
+	by = frappe.db.get_value("User", me, "full_name") or me
+	place = _place_name(latitude, longitude) or "{0}, {1}".format(latitude, longitude)
+	url = "https://www.google.com/maps?q={0},{1}".format(latitude, longitude)
 	values = {
 		"custom_check_in_status": "VISITED",
 		"custom_check_in_time": now_datetime().replace(microsecond=0),
-		"custom_check_in_by": frappe.db.get_value("User", me, "full_name") or me,
+		"custom_check_in_by": by,
 		"custom_latitude": latitude,
 		"custom_longitude": longitude,
 	}
+	for field, value in (("custom_check_in_location", place), ("custom_check_in_map", url)):
+		if doc.meta.has_field(field):
+			values[field] = value
 	doc.db_set(values)
-	doc.add_comment("Info", _("checked in at {0}, {1}").format(latitude, longitude))
-	return {"time": str(values["custom_check_in_time"]), "by": values["custom_check_in_by"]}
+	doc.add_comment("Info", '{0} <a href="{1}" target="_blank" rel="noopener">{2}</a>'.format(
+		escape_html(_("{0} checked in at {1}").format(by, place)), url, _("Open map")
+	))
+	return {"time": str(values["custom_check_in_time"]), "by": by, "place": place}
+
+
+def _place_name(latitude, longitude):
+	"""The address at a point, from the open map service. Only the two numbers are sent."""
+	import requests
+
+	try:
+		response = requests.get(
+			"https://nominatim.openstreetmap.org/reverse",
+			params={"format": "jsonv2", "lat": latitude, "lon": longitude, "zoom": 18, "addressdetails": 0},
+			headers={"User-Agent": "crm-checkin/1.0", "Accept-Language": "en"},
+			timeout=6,
+		)
+		if response.status_code == 200:
+			return (response.json().get("display_name") or "")[:240] or None
+	except Exception:
+		pass
+	return None
+
+
+def setup_check_in():
+	"""Run after an update: where the check-in was made, as a name and as a map link."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	if not frappe.get_meta("Event").has_field("custom_longitude"):
+		return
+	create_custom_fields({"Event": [
+		{"fieldname": "custom_check_in_location", "label": "Check-in Location", "fieldtype": "Small Text",
+			"read_only": 1, "insert_after": "custom_longitude"},
+		{"fieldname": "custom_check_in_map", "label": "Check-in Location Link", "fieldtype": "Data", "options": "URL",
+			"read_only": 1, "insert_after": "custom_check_in_location"},
+	]}, update=True)
 
 
 # ---------------------------------------------------------------- assignment

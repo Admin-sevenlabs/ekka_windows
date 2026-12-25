@@ -7,23 +7,24 @@ app_license = "mit"
 required_apps = ["frappe/erpnext"]
 
 # Desk assets (loaded on every desk page)
-app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=33"
+app_include_css = "/assets/ekka_windows/css/ekka_theme.css?v=34"
 app_include_js = [
-	"/assets/ekka_windows/js/ekka_names.js?v=33",
-	"/assets/ekka_windows/js/ekka_board.js?v=33",
-	"/assets/ekka_windows/js/ekka_analytics.js?v=33",
-	"/assets/ekka_windows/js/ekka_opportunity.js?v=33",
-	"/assets/ekka_windows/js/ekka_project.js?v=33",
-	"/assets/ekka_windows/js/ekka_account.js?v=33",
-	"/assets/ekka_windows/js/ekka_lead.js?v=33",
-	"/assets/ekka_windows/js/ekka_alerts.js?v=33",
-	"/assets/ekka_windows/js/ekka_contact.js?v=33",
-	"/assets/ekka_windows/js/ekka_assign.js?v=33",
-	"/assets/ekka_windows/js/ekka_install.js?v=33",
+	"/assets/ekka_windows/js/ekka_names.js?v=34",
+	"/assets/ekka_windows/js/ekka_board.js?v=34",
+	"/assets/ekka_windows/js/ekka_analytics.js?v=34",
+	"/assets/ekka_windows/js/ekka_opportunity.js?v=34",
+	"/assets/ekka_windows/js/ekka_project.js?v=34",
+	"/assets/ekka_windows/js/ekka_account.js?v=34",
+	"/assets/ekka_windows/js/ekka_lead.js?v=34",
+	"/assets/ekka_windows/js/ekka_alerts.js?v=34",
+	"/assets/ekka_windows/js/ekka_contact.js?v=34",
+	"/assets/ekka_windows/js/ekka_assign.js?v=34",
+	"/assets/ekka_windows/js/ekka_timeline.js?v=34",
+	"/assets/ekka_windows/js/ekka_install.js?v=34",
 ]
 
 # The login page also offers the install
-web_include_js = ["/assets/ekka_windows/js/ekka_install.js?v=33"]
+web_include_js = ["/assets/ekka_windows/js/ekka_install.js?v=34"]
 
 # The pipeline definition is sent to the browser once, at login
 boot_session = "ekka_windows.ekka_windows_core.pipeline.boot_session"
@@ -35,6 +36,8 @@ after_migrate = [
 	"ekka_windows.ekka_windows_core.pipeline.setup_stages",
 	"ekka_windows.ekka_windows_core.alerts.assignment_emails_off",
 	"ekka_windows.ekka_windows_core.push.setup",
+	"ekka_windows.ekka_windows_core.timeline.setup",
+	"ekka_windows.ekka_windows_core.alerts.setup_check_in",
 ]
 
 # Connections tab: only leads and opportunities
@@ -70,6 +73,7 @@ doc_events = {
 		"after_rename": "ekka_windows.ekka_windows_core.pipeline.stage_renamed",
 	},
 	"Contact": {
+		"before_validate": "ekka_windows.ekka_windows_core.contacts.single_fields",
 		"validate": [
 			"ekka_windows.ekka_windows_core.leads.validate_contact_mobile",
 			"ekka_windows.ekka_windows_core.contacts.sync_parties",

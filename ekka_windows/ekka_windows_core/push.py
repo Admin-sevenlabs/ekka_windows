@@ -121,6 +121,9 @@ def unsubscribe(endpoint):
 @frappe.whitelist()
 def latest():
 	"""The newest unread alerts of the user, read by the device when it is woken."""
+	if frappe.cache().get_value("ekka_push_test:" + frappe.session.user):
+		frappe.cache().delete_value("ekka_push_test:" + frappe.session.user)
+		return [{"id": "test", "text": _("Notifications are on for this device."), "doctype": "", "name": ""}]
 	rows = frappe.get_all(
 		"Notification Log",
 		filters={
@@ -142,6 +145,14 @@ def latest():
 		}
 		for row in rows
 	]
+
+
+@frappe.whitelist(methods=["POST"])
+def test():
+	"""Sent once when a device is switched on, so the user sees a notification arrive."""
+	me = frappe.session.user
+	frappe.cache().set_value("ekka_push_test:" + me, 1, expires_in_sec=60)
+	return send(me)
 
 
 # ---------------------------------------------------------------- sending

@@ -73,28 +73,10 @@ frappe.provide("ekka_windows");
 	};
 	ekka_windows.show_reminder = reminder;
 
-	// offered once a day until the user answers the browser's own question
-	const offer_notifications = function () {
-		if (!can_notify() || Notification.permission !== "default") return;
-		const key = "ekka_notify_asked";
-		const today = frappe.datetime.get_today();
-		if (localStorage.getItem(key) === today) return;
-		localStorage.setItem(key, today);
-		const $alert = $(frappe.show_alert({
-			message: __("Alerts and meeting reminders can also show when the CRM is in the background.") + ' <a class="ekka-allow-notify" href="#">' + __("Turn on") + "</a>",
-			indicator: "blue",
-		}, 25));
-		$alert.on("click", ".ekka-allow-notify", function (e) {
-			e.preventDefault();
-			const asked = Notification.requestPermission(function () { push_on(); });
-			if (asked && asked.then) asked.then(push_on);
-			$alert.remove();
-		});
-	};
-
 	// ------------------------------------------------------------ notifications while the CRM is closed
 
 	const WORKER = "/assets/ekka_windows/js/ekka_sw.js?v=1";
+	const can_push = function () { return can_notify() && "serviceWorker" in navigator && "PushManager" in window; };
 	const key_bytes = function (text) {
 		const raw = atob((text + "===".slice((text.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
 		return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
@@ -114,18 +96,18 @@ frappe.provide("ekka_windows");
 			frappe.call({ method: "ekka_windows.ekka_windows_core.push." + method, type: args ? "POST" : "GET", args: args || {}, callback: function (r) { resolve(r.message); }, error: function () { resolve(null); } });
 		});
 	};
-	let push_started = false;
-	const push_on = function () {
-		if (push_started || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
-		if (!can_notify() || Notification.permission !== "granted") return;
-		push_started = true;
-		navigator.serviceWorker.register(WORKER).then(when_active).then(function (reg) {
+
+	// registers this device; resolves true when it will be woken for alerts
+	let push_running = null;
+	const push_on = function (fresh) {
+		if (!can_push() || Notification.permission !== "granted") return Promise.resolve(false);
+		if (push_running) return push_running;
+		push_running = navigator.serviceWorker.register(WORKER).then(when_active).then(function (reg) {
 			return call("public_key").then(function (key) {
-				if (!key) return null;
+				if (!key) throw new Error(__("The CRM did not answer. Check the internet connection."));
 				const ask = function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key_bytes(key) }); };
 				return reg.pushManager.getSubscription().then(function (sub) {
-					if (sub) return sub;
-					return ask();
+					return sub || ask();
 				}).catch(function () {
 					// registered earlier with another key: start again
 					return reg.pushManager.getSubscription().then(function (sub) {
@@ -134,16 +116,89 @@ frappe.provide("ekka_windows");
 				});
 			});
 		}).then(function (sub) {
-			if (!sub || !sub.endpoint) return;
-			ekka_windows.push_ready = true;
+			if (!sub || !sub.endpoint) throw new Error(__("This browser did not give a notification address."));
 			const mark = "ekka_push_" + frappe.session.user;
-			if (localStorage.getItem(mark) === sub.endpoint) return;
-			call("subscribe", { endpoint: sub.endpoint }).then(function (name) {
-				if (name) localStorage.setItem(mark, sub.endpoint);
+			if (!fresh && localStorage.getItem(mark) === sub.endpoint) return true;
+			return call("subscribe", { endpoint: sub.endpoint }).then(function (name) {
+				if (!name) throw new Error(__("This device could not be saved for notifications."));
+				localStorage.setItem(mark, sub.endpoint);
+				return true;
 			});
-		}).catch(function () { push_started = false; });
+		}).then(function () {
+			ekka_windows.push_ready = true;
+			ekka_windows.push_error = null;
+			push_running = null;
+			if (fresh) {
+				frappe.show_alert({ message: __("Notifications are on for this device. A test notification is on its way."), indicator: "green" }, 8);
+				call("test", {});
+			}
+			notify_button();
+			return true;
+		}).catch(function (e) {
+			push_running = null;
+			ekka_windows.push_ready = false;
+			ekka_windows.push_error = (e && e.message) || String(e);
+			notify_button();
+			return false;
+		});
+		return push_running;
 	};
 	ekka_windows.push_on = push_on;
+
+	// A button that stays on screen until this device gets notifications
+	const HOW_TO_ALLOW = __("Notifications are blocked for this site on this device.") + "<br><br>" +
+		__("Phone or tablet: open the browser menu, Site settings, Notifications, and choose Allow. For the installed app: press and hold its icon, App info, Notifications, and switch them on.") + "<br><br>" +
+		__("Computer: click the lock icon left of the address, and set Notifications to Allow. Then reload the page.");
+	const notify_button = function () {
+		$(".ekka-notify-btn").remove();
+		if (!frappe.session || frappe.session.user === "Guest") return;
+		const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+		let label, act, mute_key = "";
+		if (!can_push()) {
+			if (!ios) return;
+			label = __("Get notifications");
+			mute_key = "ios";
+			act = function () {
+				frappe.msgprint({ title: __("Notifications on iPhone and iPad"), message: __("Tap the Share button of Safari, choose Add to Home Screen, and open Ekka Windows from the new icon. Then tap Turn on notifications there.") });
+			};
+		} else if (Notification.permission === "denied") {
+			label = __("Notifications are blocked");
+			mute_key = "denied";
+			act = function () { frappe.msgprint({ title: __("Allow notifications"), message: HOW_TO_ALLOW, indicator: "orange" }); };
+		} else if (Notification.permission === "default") {
+			label = __("Turn on notifications");
+			act = function () {
+				const done = function () {
+					if (Notification.permission === "granted") push_on(true);
+					else notify_button();
+				};
+				const asked = Notification.requestPermission(done);
+				if (asked && asked.then) asked.then(done);
+			};
+		} else if (ekka_windows.push_error) {
+			label = __("Notifications did not start. Tap to try again");
+			act = function () {
+				push_on(true).then(function (ok) {
+					if (!ok) frappe.msgprint({ title: __("Notifications did not start"), message: frappe.utils.escape_html(ekka_windows.push_error || ""), indicator: "orange" });
+				});
+			};
+		} else {
+			return;
+		}
+		const today = frappe.datetime.get_today();
+		if (mute_key && localStorage.getItem("ekka_notify_hide_" + mute_key) === today) return;
+		const $btn = $('<div class="ekka-notify-btn"><a href="#" class="ekka-notify-go"></a><button class="ekka-notify-x" aria-label="Close">&times;</button></div>');
+		$btn.find(".ekka-notify-go").text(label).on("click", function (e) {
+			e.preventDefault();
+			act();
+		});
+		$btn.find(".ekka-notify-x").on("click", function () {
+			if (mute_key) localStorage.setItem("ekka_notify_hide_" + mute_key, today);
+			$btn.remove();
+		});
+		$btn.appendTo(document.body);
+	};
+	ekka_windows.notify_button = notify_button;
 
 	// ------------------------------------------------------------ alert cards
 
@@ -246,8 +301,8 @@ frappe.provide("ekka_windows");
 
 	$(function () {
 		if (!frappe.realtime || !frappe.realtime.on) return;
-		setTimeout(offer_notifications, 4000);
-		setTimeout(push_on, 3000);
+		// the device is registered again on every visit, so a changed address is picked up
+		setTimeout(function () { push_on(false).then(notify_button); }, 3000);
 		if ("serviceWorker" in navigator) {
 			// a notification tapped on the device opens its record here
 			navigator.serviceWorker.addEventListener("message", function (e) {
@@ -297,7 +352,7 @@ frappe.provide("ekka_windows");
 				always: function () { frappe.dom.unfreeze(); },
 				callback: function (r) {
 					if (!r.message) return;
-					frappe.show_alert({ message: __("Checked in"), indicator: "green" }, 6);
+					frappe.show_alert({ message: __("Checked in") + (r.message.place ? ": " + esc(r.message.place) : ""), indicator: "green" }, 8);
 					frm.reload_doc();
 				},
 			});

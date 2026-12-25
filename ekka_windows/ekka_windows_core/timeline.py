@@ -1,0 +1,154 @@
+"""Timeline of a record: who changed what, with the value before and the value after."""
+
+import json
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import cstr, get_datetime, strip_html
+
+# lists whose records keep every change
+TRACKED = (
+	"Lead", "Opportunity", "Contact", "Customer", "Supplier", "Fabricator Lead", "Event", "Glass Order", "Project",
+)
+_SKIP_TYPES = {"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Heading", "Fold", "Password"}
+_SKIP_FIELDS = {"custom_reminders_sent", "custom_stage_time", "_assign", "_liked_by", "_comments", "_user_tags"}
+_COMMENTS = {
+	"Comment": _("Note added"),
+	"Info": "",
+	"Assigned": "",
+	"Assignment Completed": "",
+	"Attachment": "",
+	"Attachment Removed": "",
+	"Shared": "",
+	"Unshared": "",
+	"Label": "",
+}
+_MAP_LINK = re.compile(r'href="(https://www\.google\.com/maps[^"]+)"')
+
+
+def setup():
+	"""Run after an update: every change on these lists is kept from now on."""
+	for doctype in TRACKED:
+		if frappe.db.exists("DocType", doctype) and not frappe.get_meta(doctype).track_changes:
+			frappe.make_property_setter(
+				{"doctype": doctype, "doctype_or_field": "DocType", "property": "track_changes", "value": "1", "property_type": "Check"},
+				validate_fields_for_doctype=False,
+			)
+
+
+def _shown(value, df):
+	if value in (None, ""):
+		return ""
+	if df and df.fieldtype == "Check":
+		return _("Yes") if cstr(value) in ("1", "True") else _("No")
+	if df and df.fieldtype in ("Currency", "Float", "Percent", "Int", "Date", "Datetime", "Time"):
+		try:
+			return strip_html(cstr(frappe.format(value, df))).strip()
+		except Exception:
+			return cstr(value)
+	return strip_html(cstr(value)).strip()[:300]
+
+
+@frappe.whitelist()
+def history(doctype, name):
+	"""Newest first: creation, every changed field with its earlier and its new value, notes, assignments, files."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	meta = doc.meta
+	rows = []
+
+	def add(at, by, text, field=None, old=None, new=None, link=None):
+		rows.append({"at": cstr(at), "by": by, "text": text, "field": field, "old": old, "new": new, "link": link})
+
+	created = _("{0} created").format(_(doctype))
+	if doctype == "Opportunity" and doc.get("opportunity_from") == "Lead" and doc.get("party_name"):
+		created = _("Opportunity created from the Lead {0}").format(
+			frappe.db.get_value("Lead", doc.party_name, "lead_name") or doc.party_name
+		)
+	add(doc.creation, doc.owner, created)
+
+	tracked_stage = []
+	for version in frappe.get_all(
+		"Version",
+		filters={"ref_doctype": doctype, "docname": name},
+		fields=["owner", "creation", "data"],
+		order_by="creation desc",
+		limit_page_length=300,
+	):
+		try:
+			data = json.loads(version.data or "{}")
+		except ValueError:
+			continue
+		for change in data.get("changed") or []:
+			if len(change) < 3 or change[0] in _SKIP_FIELDS:
+				continue
+			df = meta.get_field(change[0])
+			if not df or df.fieldtype in _SKIP_TYPES:
+				continue
+			old, new = _shown(change[1], df), _shown(change[2], df)
+			if old == new:
+				continue
+			if change[0] == "sales_stage":
+				tracked_stage.append(get_datetime(version.creation))
+			add(version.creation, version.owner, None, _(df.label or change[0]), old, new)
+		for key, word in (("added", _("Row added to {0}")), ("removed", _("Row removed from {0}"))):
+			for row in data.get(key) or []:
+				df = meta.get_field(row[0]) if row else None
+				if df:
+					add(version.creation, version.owner, word.format(_(df.label or row[0])))
+		for row in data.get("row_changed") or []:
+			df = meta.get_field(row[0]) if row else None
+			if not df or len(row) < 4:
+				continue
+			child = frappe.get_meta(df.options) if df.options else None
+			for change in row[3] or []:
+				cdf = child.get_field(change[0]) if child and len(change) >= 3 else None
+				if not cdf or cdf.fieldtype in _SKIP_TYPES:
+					continue
+				old, new = _shown(change[1], cdf), _shown(change[2], cdf)
+				if old != new:
+					add(version.creation, version.owner, None, "{0}: {1}".format(_(df.label), _(cdf.label or change[0])), old, new)
+
+	# stages reached before changes were kept
+	if doctype == "Opportunity" and frappe.db.exists("DocType", "Opportunity Stage History"):
+		earlier = None
+		for stage in frappe.get_all(
+			"Opportunity Stage History",
+			filters={"opportunity": name},
+			fields=["stage", "stage_time", "changed_by"],
+			order_by="stage_time asc",
+			limit_page_length=200,
+		):
+			at = get_datetime(stage.stage_time) if stage.stage_time else None
+			near = at and any(abs((at - other).total_seconds()) < 90 for other in tracked_stage)
+			if at and earlier is not None and stage.stage != earlier and not near:
+				add(stage.stage_time, stage.changed_by, None, _("Stage"), earlier, stage.stage)
+			earlier = stage.stage
+
+	for comment in frappe.get_all(
+		"Comment",
+		filters={"reference_doctype": doctype, "reference_name": name, "comment_type": ["in", list(_COMMENTS)]},
+		fields=["comment_type", "content", "owner", "comment_email", "creation"],
+		order_by="creation desc",
+		limit_page_length=200,
+	):
+		content = cstr(comment.content)
+		link = _MAP_LINK.search(content)
+		text = strip_html(content).strip()[:400]
+		lead_in = _COMMENTS.get(comment.comment_type)
+		add(
+			comment.creation, comment.comment_email or comment.owner,
+			"{0}: {1}".format(lead_in, text) if lead_in else text,
+			link=link.group(1) if link else None,
+		)
+
+	names = {}
+	for row in rows:
+		by = row["by"] or ""
+		if by not in names:
+			# a name kept from the earlier CRM is shown as it is
+			names[by] = frappe.db.get_value("User", by, "full_name") or by
+		row["by"] = names[by]
+	rows.sort(key=lambda row: row["at"], reverse=True)
+	return rows
