@@ -28,42 +28,11 @@ frappe.provide("ekka_windows");
 		if (keep) frm.set_df_property(fieldname, "label", __("Assigned To (earlier)"));
 	};
 
-	const ask = function (frm) {
-		const d = new frappe.ui.Dialog({
-			title: __("Assign To"),
-			fields: [
-				{
-					fieldtype: "HTML",
-					options: '<p class="ekka-verify-note">' + __("Assign this {0} to someone before saving.", [__(frm.doctype).toLowerCase()]) + "</p>",
-				},
-				{
-					fieldname: "user", label: __("Assigned To"), fieldtype: "Link", options: "User", reqd: 1,
-					get_query: function () {
-						return { filters: { enabled: 1, user_type: "System User", name: ["not in", ["Administrator", "Guest"]] } };
-					},
-				},
-			],
-			primary_action_label: __("Save"),
-			primary_action: function (v) {
-				d.hide();
-				frm._ekka_assign = v.user;
-				frm.save();
-			},
-		});
-		d.show();
-	};
-
 	const handlers = {
 		refresh: function (frm) {
 			earlier_field(frm);
 			// the list of assigned people can arrive a moment after the form
 			setTimeout(function () { earlier_field(frm); }, 600);
-		},
-		validate: function (frm) {
-			// asked once, when the record is first saved; changing an earlier record never asks
-			if (!frm.is_new() || frm._ekka_assign || assignees(frm).length) return;
-			frappe.validated = false;
-			ask(frm);
 		},
 		after_save: function (frm) {
 			const user = frm._ekka_assign;
