@@ -11,7 +11,7 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, now_datetime
+from frappe.utils import cint, cstr, flt, now_datetime
 
 from ekka_windows.ekka_windows_core import analytics as core
 
@@ -694,10 +694,12 @@ def assemble(name, now, owner=None):
 
 	titles = settings.get("titles") or {}
 	favourites = set(settings.get("favourites") or [])
+	on_home = _home()
 	for entry in entries:
 		if titles.get(entry["key"]):
 			entry["name"] = titles[entry["key"]]
 		entry["favourite"] = entry["key"] in favourites
+		entry["home"] = [name, entry["key"]] in on_home
 	order = settings.get("order") or []
 	if order:
 		rank = {key: index for index, key in enumerate(order)}
@@ -1213,3 +1215,61 @@ def drill(dashboard, index=None, sub=None, component_id=None, path=None, start=0
 		return _drill_fixed(dashboard, index, sub, path, start, size, now)
 	except core.NotAvailable:
 		return {"title": "", "criteria": [], "columns": [], "rows": [], "total": 0, "start": 0, "page_size": PAGE_SIZE}
+
+
+# ---------------------------------------------------------------- Home: the tiles a user keeps on the first page
+
+HOME_KEY = "ekka_home_tiles"
+MAX_HOME_TILES = 12
+
+
+def _home():
+	"""[[dashboard, tile key], ...] the user put on Home, in the order added."""
+	try:
+		rows = json.loads(frappe.defaults.get_user_default(HOME_KEY) or "[]")
+	except ValueError:
+		rows = []
+	return [[cstr(row[0]), cstr(row[1])] for row in rows if isinstance(row, list) and len(row) == 2]
+
+
+@frappe.whitelist(methods=["POST"])
+def home_toggle(dashboard, key):
+	"""Add a tile to the user's Home, or take it off. Returns whether it is on Home now."""
+	core._check_access()
+	rows = _home()
+	row = [cstr(dashboard), cstr(key)]
+	if row in rows:
+		rows.remove(row)
+	else:
+		_dashboard(dashboard)
+		if len(rows) >= MAX_HOME_TILES:
+			frappe.throw(_("Home shows at most {0} components. Remove one first.").format(MAX_HOME_TILES))
+		rows.append(row)
+	frappe.defaults.set_user_default(HOME_KEY, json.dumps(rows))
+	return row in rows
+
+
+@frappe.whitelist()
+def home_tiles():
+	"""The tiles of the user's Home with their figures."""
+	if not core.ALLOWED_ROLES.intersection(frappe.get_roles()):
+		return {"components": []}
+	rows = _home()
+	now = now_datetime()
+	found = {}
+	for dashboard in {row[0] for row in rows}:
+		try:
+			out = assemble(dashboard, now)
+		except Exception:
+			out = None
+		for entry in (out or {}).get("components") or []:
+			found[(dashboard, entry["key"])] = entry
+	entries = []
+	for dashboard, key in rows:
+		entry = found.get((dashboard, key))
+		if entry:
+			entry = dict(entry, dashboard=dashboard)
+			entry["grid"] = {k: v for k, v in (entry.get("grid") or {}).items() if k in ("width", "height")}
+			entries.append(entry)
+	_pack(entries)
+	return {"components": entries}

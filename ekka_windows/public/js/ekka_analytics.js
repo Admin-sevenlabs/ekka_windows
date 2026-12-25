@@ -1182,6 +1182,15 @@ frappe.provide("ekka_windows");
 				},
 				{ label: "Download", run: function () { download_tile(c); } },
 				{ label: c.favourite ? "Remove from Favorites" : "Add as Favorite", run: function () { act("favourite_component", { key: c.key }).then(load); } },
+				{
+					label: c.home ? "Remove from Home" : "Add to Home",
+					run: function () {
+						frappe.call({ method: BUILDER + "home_toggle", type: "POST", args: { dashboard: name, key: c.key } }).then(function (r) {
+							c.home = !!r.message;
+							frappe.show_alert({ message: c.home ? "Added to Home" : "Removed from Home", indicator: "green" });
+						});
+					},
+				},
 			]);
 		});
 		$grid.on("click", "[data-ekka-path]", function (e) {
@@ -1433,6 +1442,63 @@ frappe.provide("ekka_windows");
 			draw();
 		});
 	};
+
+	// ------------------------------------------------------------ Home: the tiles a user added from the dashboards
+
+	const HOME_PAGE = "Ekka Windows";
+	const draw_home = function () {
+		const route = frappe.get_route() || [];
+		if (route[0] !== "Workspaces" || route[1] !== HOME_PAGE) return;
+		frappe.call({ method: BUILDER + "home_tiles" }).then(function (r) {
+			const rows = (r.message || {}).components || [];
+			const $page = $("#page-Workspaces .layout-main-section").first();
+			const now = frappe.get_route() || [];
+			$page.find(".ekka-home").remove();
+			if (!$page.length || !rows.length || now[1] !== HOME_PAGE) return;
+			const $box = $('<div class="ekka-home"><div class="ekka-home-title">My Dashboard</div><div class="ekka-an-grid"></div></div>');
+			const $editor = $page.children(".editor-js-container").first();
+			if ($editor.length) $box.insertBefore($editor);
+			else $box.prependTo($page);
+			const $grid = $box.find(".ekka-an-grid").html(rows.map(tile_html).join(""));
+			$grid.children(".ekka-tile").each(function (i) { $(this).data("ekka-row", rows[i]); });
+			$grid.on("click", ".ekka-tile-more", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				const c = $(this).closest(".ekka-tile").data("ekka-row");
+				menu($(this), [
+					{
+						label: "Open Dashboard",
+						run: function () {
+							localStorage.setItem("ekka_dashboard", c.dashboard);
+							frappe.set_route("ekka-analytics");
+						},
+					},
+					{
+						label: "Remove from Home",
+						run: function () {
+							frappe.call({ method: BUILDER + "home_toggle", type: "POST", args: { dashboard: c.dashboard, key: c.key } }).then(draw_home);
+						},
+					},
+				]);
+			});
+			$grid.on("click", "[data-ekka-path]", function (e) {
+				e.stopPropagation();
+				const $tile = $(this).closest(".ekka-tile");
+				const c = $tile.data("ekka-row");
+				const args = { dashboard: $tile.attr("data-ekka-source") || c.dashboard, path: $(this).attr("data-ekka-path"), owner: "" };
+				if ($tile.attr("data-ekka-id")) {
+					args.dashboard = c.dashboard;
+					args.component_id = $tile.attr("data-ekka-id");
+				} else args.index = $tile.attr("data-ekka-index");
+				if ($(this).attr("data-ekka-sub") !== undefined) args.sub = $(this).attr("data-ekka-sub");
+				open_drill(args);
+			});
+		});
+	};
+	$(function () {
+		setTimeout(draw_home, 1500);
+		if (frappe.router && frappe.router.on) frappe.router.on("change", function () { setTimeout(draw_home, 900); });
+	});
 
 	ekka_windows.show_report_route = function (page) {
 		const $main = $(page.main || page.body);

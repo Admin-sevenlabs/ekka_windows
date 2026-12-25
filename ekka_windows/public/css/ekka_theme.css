@@ -931,3 +931,7 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 .ekka-kv-fixed { color: #6b7482; }
 .ekka-kv-item a { display: inline-block; padding: 0 6px; font-size: 15px; color: #1b2a5c; text-decoration: none !important; }
 @media (max-width: 575.98px) { .ekka-kv-cols { flex-direction: column; } .ekka-kv-list { height: 160px; } }
+
+/* Home: the dashboard tiles a user added */
+.ekka-home { margin: 0 0 22px; }
+.ekka-home-title { font-size: 15px; font-weight: 600; margin: 4px 0 10px; }
