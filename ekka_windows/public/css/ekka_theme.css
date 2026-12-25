@@ -949,10 +949,11 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 		display: block !important; position: fixed; top: 0; right: 0; left: auto !important;
 		width: 86% !important; max-width: 380px; height: 100%; margin-top: 0;
 		transform: translateX(110%) !important; transition: transform 0.2s ease-in-out;
-		z-index: 1300; background: var(--fg-color, #fff); overflow-y: auto; padding: 44px 16px 24px;
+		/* below pop-ups, so Assign and Attach open over the panel */
+		z-index: 1036 !important; background: var(--fg-color, #fff); overflow-y: auto; padding: 44px 16px 24px;
 		box-shadow: -4px 0 14px rgba(0, 0, 0, 0.18);
 	}
 	.layout-side-section .form-sidebar.overlay-sidebar.ekka-side-panel.ekka-open { transform: translateX(0) !important; }
-	.ekka-side-shade { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.35); z-index: 1290; }
+	.ekka-side-shade { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.35); z-index: 1035; }
 	.ekka-side-close { display: block; position: absolute; top: 8px; right: 14px; font-size: 26px; line-height: 1; color: #6b7482; text-decoration: none !important; }
 }
