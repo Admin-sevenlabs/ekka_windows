@@ -42,7 +42,8 @@ def _shown(value, df):
 		return ""
 	if df and df.fieldtype == "Check":
 		return _("Yes") if cstr(value) in ("1", "True") else _("No")
-	if df and df.fieldtype in ("Currency", "Float", "Percent", "Int", "Date", "Datetime", "Time"):
+	# the change log keeps most values already written out; only bare numbers still need their format
+	if df and df.fieldtype in ("Currency", "Float", "Percent", "Int") and isinstance(value, (int, float)):
 		try:
 			return strip_html(cstr(frappe.format(value, df))).strip()
 		except Exception:
@@ -84,7 +85,7 @@ def history(doctype, name):
 			if len(change) < 3 or change[0] in _SKIP_FIELDS:
 				continue
 			df = meta.get_field(change[0])
-			if not df or df.fieldtype in _SKIP_TYPES:
+			if not df or df.fieldtype in _SKIP_TYPES or df.hidden:
 				continue
 			old, new = _shown(change[1], df), _shown(change[2], df)
 			if old == new:
@@ -136,6 +137,8 @@ def history(doctype, name):
 		content = cstr(comment.content)
 		link = _MAP_LINK.search(content)
 		text = strip_html(content).strip()[:400]
+		if link and text.endswith("Open map"):
+			text = text[: -len("Open map")].strip()
 		lead_in = _COMMENTS.get(comment.comment_type)
 		add(
 			comment.creation, comment.comment_email or comment.owner,

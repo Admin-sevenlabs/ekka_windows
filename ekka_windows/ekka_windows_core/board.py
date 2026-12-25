@@ -40,7 +40,7 @@ def _fields():
 	rows = [
 		{"fieldname": df.fieldname, "label": _(df.label), "fieldtype": df.fieldtype, "options": df.options or ""}
 		for df in meta.fields
-		if df.fieldtype in _CARD_TYPES and df.label and not df.hidden
+		if df.fieldtype in _CARD_TYPES and df.label and not df.hidden and df.fieldname != "title"
 	]
 	return rows + [dict(row, label=_(row["label"])) for row in _EXTRA]
 

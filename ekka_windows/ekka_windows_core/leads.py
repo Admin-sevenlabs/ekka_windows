@@ -145,6 +145,11 @@ def validate_contact_mobile(doc, method=None):
 	for row in doc.get("phone_nos") or []:
 		if not row.phone or row.phone in earlier:
 			continue
+		if row.get("is_primary_phone") and not row.get("is_primary_mobile_no"):
+			# the Phone field takes a landline: an STD code and number
+			if not 6 <= len(re.sub(r"\D", "", row.phone)) <= 13:
+				frappe.throw(_("Phone must be a valid number."), title=_("Check the phone number"))
+			continue
 		mobile = clean_mobile(row.phone)
 		if not mobile:
 			_refuse_mobile()
