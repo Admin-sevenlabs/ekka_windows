@@ -267,6 +267,36 @@ def _place_name(latitude, longitude):
 	return None
 
 
+@frappe.whitelist(methods=["POST"])
+def fill_check_in_places(limit=15):
+	"""Give earlier check-ins their place name and map link, a few at a time, one request a second."""
+	import time
+
+	frappe.only_for("System Manager")
+	if not frappe.get_meta("Event").has_field("custom_check_in_location"):
+		return {"done": 0, "left": 0}
+	filters = {"custom_check_in_time": ["is", "set"], "custom_check_in_location": ["is", "not set"], "custom_latitude": ["!=", 0]}
+	rows = frappe.get_all(
+		"Event", filters=filters, fields=["name", "custom_latitude", "custom_longitude"],
+		order_by="creation asc", limit_page_length=min(cint(limit) or 15, 25),
+	)
+	done = 0
+	for row in rows:
+		latitude, longitude = flt(row.custom_latitude, 6), flt(row.custom_longitude, 6)
+		place = _place_name(latitude, longitude)
+		if not place:
+			# the map service did not answer: stop here and carry on in a later run
+			break
+		frappe.db.set_value("Event", row.name, {
+			"custom_check_in_location": place,
+			"custom_check_in_map": "https://www.google.com/maps?q={0},{1}".format(latitude, longitude),
+		}, update_modified=False)
+		done += 1
+		time.sleep(1.2)
+	frappe.db.commit()
+	return {"done": done, "left": frappe.db.count("Event", filters)}
+
+
 def setup_check_in():
 	"""Run after an update: where the check-in was made, as a name and as a map link."""
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
