@@ -27,7 +27,6 @@ STARTING_PIPELINE = [
 	("Quote Submit to Client", 50, "Open", "#fd8989"),
 	("Quote Under Revision", 65, "Open", "#f8e199"),
 	("Under Negotiation", 70, "Open", "#9a2e47"),
-	("Awaiting Client Confirmation", 99, "Open", "#25b52a"),
 	("Order Confirmed", 90, "Open", "#25b52a"),
 	("Order Proceed to Ekka Manufcuring", 100, "Won", "#5cb3fd"),
 	("Manufacturing", 100, "Won", "#ced9ff"),
