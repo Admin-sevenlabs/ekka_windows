@@ -326,7 +326,7 @@ ekka_windows.render_board = function (page) {
 		}
 		const stage = key;
 		const target = pipeline.filter(function (s) { return s.stage === stage; })[0];
-		if (target && target.category === "Won" && ekka_windows.after_order && !ekka_windows.after_order(row.sales_stage)) {
+		if (target && ekka_windows.after_order && (ekka_windows.later_stage ? ekka_windows.later_stage(target) : target.category === "Won") && !ekka_windows.after_order(row.sales_stage)) {
 			frappe.msgprint({ title: __("Order not confirmed yet"), message: __("Move the opportunity to {0} first.", [String(ekka_windows.ORDER_STAGE).bold()]), indicator: "orange" });
 			return Promise.resolve();
 		}

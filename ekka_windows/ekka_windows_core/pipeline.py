@@ -266,6 +266,13 @@ def setup_lost_fields():
 	create_custom_fields(LOST_FIELDS, ignore_validate=True, update=False)
 
 
+def _later(stage, rules):
+	"""A stage that follows Order Confirmed: a won stage, or one of the Dispatch Closed stages kept with the open ones."""
+	if not stage:
+		return False
+	return rules.get(stage, (0, None))[1] == "Won" or stage.lower().startswith("dispatch closed")
+
+
 def check_stage_move(doc):
 	"""A stage after Order Confirmed needs the order confirmed first; a lost stage needs its reason and remarks."""
 	if frappe.flags.in_import or frappe.flags.in_migrate or frappe.flags.in_install or frappe.flags.ekka_sync:
@@ -280,8 +287,8 @@ def check_stage_move(doc):
 		return
 	before = None if doc.is_new() else doc.get_doc_before_save()
 	earlier = before.get("sales_stage") if before else None
-	if rule[1] == "Won" and ORDER_STAGE in rules:
-		if earlier != ORDER_STAGE and rules.get(earlier, (0, None))[1] != "Won":
+	if _later(doc.get("sales_stage"), rules) and ORDER_STAGE in rules:
+		if earlier != ORDER_STAGE and not _later(earlier, rules):
 			frappe.throw(
 				frappe._("Move the opportunity to {0} first.").format(frappe.bold(ORDER_STAGE)),
 				title=frappe._("Order not confirmed yet"),

@@ -17,11 +17,14 @@ frappe.provide("ekka_windows");
 
 	// The stages that follow Order Confirmed are offered only once an opportunity has reached it
 	const GATE = "Order Confirmed";
+	// the won stages, and the two Dispatch Closed stages that sit with the open ones
+	const later = function (s) { return !!s && (s.category === "Won" || /^Dispatch Closed/i.test(s.stage)); };
+	ekka_windows.later_stage = later;
 	ekka_windows.after_order = function (current) {
 		const stages = pipeline();
 		if (!stages.some(function (s) { return s.stage === GATE; })) return true;
 		const now = stages.filter(function (s) { return s.stage === current; })[0];
-		return current === GATE || !!(now && now.category === "Won");
+		return current === GATE || later(now);
 	};
 	ekka_windows.ORDER_STAGE = GATE;
 
@@ -80,7 +83,7 @@ frappe.provide("ekka_windows");
 		if (!stage || stage === frm.doc.sales_stage) return;
 		if (!frm.perm || !frm.perm[0] || !frm.perm[0].write) return;
 		const target = pipeline().filter(function (s) { return s.stage === stage; })[0];
-		if (target && target.category === "Won" && !ekka_windows.after_order(frm.doc.sales_stage)) {
+		if (later(target) && !ekka_windows.after_order(frm.doc.sales_stage)) {
 			frappe.msgprint({ title: __("Order not confirmed yet"), message: __("Move the opportunity to {0} first.", [GATE.bold()]), indicator: "orange" });
 			stage_choice(frm);
 			return;
@@ -142,7 +145,7 @@ frappe.provide("ekka_windows");
 
 		let steps = "";
 		// the won stages follow the open ones, so the bar reads in order up to the end
-		(reached ? open.concat(won) : open).forEach(function (s) {
+		(reached ? open.concat(won) : open.filter(function (s) { return !later(s); })).forEach(function (s) {
 			const active = s.stage === current;
 			steps +=
 				'<a href="#" class="ekka-stage-step ekka-stage-go' + (active ? " ekka-active" : "") + '" data-stage="' + esc(s.stage) + '"' +
@@ -228,7 +231,7 @@ frappe.provide("ekka_windows");
 		const reached = !frm.is_new() && ekka_windows.after_order(current);
 		[["Open", __("Open")], ["Won", __("Closed Won")], ["Lost", __("Closed Lost")]].forEach(function (group) {
 			if (group[0] === "Won" && !reached) return;
-			html += '<optgroup label="' + esc(group[1]) + '">' + stages.filter(function (s) { return s.category === group[0]; }).map(function (s) {
+			html += '<optgroup label="' + esc(group[1]) + '">' + stages.filter(function (s) { return s.category === group[0] && (reached || !later(s)); }).map(function (s) {
 				return '<option value="' + esc(s.stage) + '">' + esc(s.stage) + "</option>";
 			}).join("") + "</optgroup>";
 		});
