@@ -231,14 +231,26 @@ frappe.provide("ekka_windows");
 					return Array.isArray(value) ? [t.doctype, key, value[0] === "between" ? "Between" : value[0], value[1]] : [t.doctype, key, "=", value];
 				});
 				frappe.set_route("List", t.doctype, "List");
-				let tries = 0;
+				// a list that opens on its own saved view clears the filters a moment later, so the filter is put back until it stays
+				let checks = 0, applied = 0;
+				const holds = function (list) {
+					const now = list.filter_area.get();
+					return rows.every(function (row) {
+						return now.some(function (f) { return f[1] === row[1] && String(f[2]).toLowerCase() === String(row[2]).toLowerCase(); });
+					});
+				};
 				const apply = function () {
+					if (++checks > 9) return;
 					const list = window.cur_list, route = frappe.get_route() || [];
-					if (!list || list.doctype !== t.doctype || route[1] !== t.doctype || !list.filter_area || !list.$result) {
-						if (++tries < 12) setTimeout(apply, 400);
+					const ready = list && list.doctype === t.doctype && route[0] === "List" && route[1] === t.doctype && list.filter_area && list.$result;
+					if (!ready || holds(list) || applied >= 3) {
+						setTimeout(apply, 700);
 						return;
 					}
-					Promise.resolve(list.filter_area.clear(false)).then(function () { return list.filter_area.add(rows); });
+					applied++;
+					Promise.resolve(list.filter_area.clear(false))
+						.then(function () { return list.filter_area.add(rows); })
+						.then(function () { setTimeout(apply, 700); }, function () { setTimeout(apply, 700); });
 				};
 				setTimeout(apply, 600);
 			});
