@@ -364,11 +364,20 @@ frappe.provide("ekka_windows");
 
 	frappe.ui.form.on("Event", {
 		refresh: function (frm) {
+			$(frm.layout.wrapper).children(".ekka-checkin-bar").remove();
 			if (!frm.fields_dict.custom_check_in_time || frm.is_new()) return;
 			if (!frm.doc.custom_check_in_time) {
 				frm.add_custom_button(__("Check In"), function () { check_in(frm); });
+				// on a phone the button above sits inside the menu, so the meeting opens with its own
+				$('<div class="ekka-checkin-bar"><button type="button" class="btn btn-primary ekka-checkin-btn"></button></div>')
+					.prependTo(frm.layout.wrapper)
+					.find("button").text(__("Check In")).on("click", function () { check_in(frm); });
 				return;
 			}
+			$('<div class="ekka-checkin-bar ekka-checkin-done"></div>')
+				.text(__("Checked in") + (frm.doc.custom_check_in_by ? " · " + frm.doc.custom_check_in_by : "") +
+					(frm.doc.custom_check_in_location ? " · " + frm.doc.custom_check_in_location : ""))
+				.prependTo(frm.layout.wrapper);
 			const lat = Number(frm.doc.custom_latitude), lng = Number(frm.doc.custom_longitude);
 			if (lat || lng) {
 				frm.add_custom_button(__("Check-in on Map"), function () {

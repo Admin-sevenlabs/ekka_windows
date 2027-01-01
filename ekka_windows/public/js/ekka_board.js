@@ -321,13 +321,21 @@ ekka_windows.render_board = function (page) {
 		}
 		const stage = key;
 		const target = pipeline.filter(function (s) { return s.stage === stage; })[0];
+		if (target && target.category === "Won" && ekka_windows.after_order && !ekka_windows.after_order(row.sales_stage)) {
+			frappe.msgprint({ title: __("Order not confirmed yet"), message: __("Move the opportunity to {0} first.", [String(ekka_windows.ORDER_STAGE).bold()]), indicator: "orange" });
+			return Promise.resolve();
+		}
 		// a won or lost stage first asks to verify the amount and closing date, as on the opportunity page
 		if (target && (target.category === "Won" || target.category === "Lost") && !verified && ekka_windows.verify_stage_details) {
 			const now = { amount: row.opportunity_amount, closing_date: row.expected_closing };
 			ekka_windows.verify_stage_details(target.category, now, function (v) {
 				const values = { sales_stage: stage, expected_closing: v.closing_date };
 				if (flt(v.amount) !== flt(row.opportunity_amount)) values.opportunity_amount = flt(v.amount);
-				if (target.category === "Lost") values.lost_reasons = [{ lost_reason: v.reason }];
+				if (target.category === "Lost") {
+					values.lost_reasons = [{ lost_reason: v.reason }];
+					values.custom_lost_remarks = v.remarks;
+					values.custom_lost_to = v.lost_to || "";
+				}
 				move(name, stage, values);
 			});
 			return Promise.resolve();

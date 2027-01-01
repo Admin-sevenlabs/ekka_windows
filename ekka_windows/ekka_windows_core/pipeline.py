@@ -244,12 +244,63 @@ def boot_session(bootinfo=None, **kwargs):
 	]
 
 
+# The stages that follow this one are reached only through it
+ORDER_STAGE = "Order Confirmed"
+LOST_FIELDS = {
+	"Opportunity": [
+		{
+			"fieldname": "custom_lost_remarks", "label": "Lost Remarks", "fieldtype": "Small Text",
+			"insert_after": "lost_reasons", "depends_on": 'eval:doc.status=="Lost"',
+		},
+		{
+			"fieldname": "custom_lost_to", "label": "Competitor / Brand Chosen", "fieldtype": "Data",
+			"insert_after": "custom_lost_remarks", "depends_on": 'eval:doc.status=="Lost"',
+		},
+	]
+}
+
+
+def setup_lost_fields():
+	"""Run after an update: where a lost opportunity keeps its remarks and the brand the customer chose."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(LOST_FIELDS, ignore_validate=True, update=False)
+
+
+def check_stage_move(doc):
+	"""A stage after Order Confirmed needs the order confirmed first; a lost stage needs its reason and remarks."""
+	if frappe.flags.in_import or frappe.flags.in_migrate or frappe.flags.in_install or frappe.flags.ekka_sync:
+		return
+	if doc.is_new() and doc.get("custom_zoho_id"):
+		return
+	if not (doc.is_new() or doc.has_value_changed("sales_stage")):
+		return
+	rules = stage_rules()
+	rule = rules.get(doc.get("sales_stage"))
+	if not rule:
+		return
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	earlier = before.get("sales_stage") if before else None
+	if rule[1] == "Won" and ORDER_STAGE in rules:
+		if earlier != ORDER_STAGE and rules.get(earlier, (0, None))[1] != "Won":
+			frappe.throw(
+				frappe._("Move the opportunity to {0} first.").format(frappe.bold(ORDER_STAGE)),
+				title=frappe._("Order not confirmed yet"),
+			)
+	if rule[1] == "Lost":
+		if not doc.get("lost_reasons"):
+			frappe.throw(frappe._("Choose the Reason For Loss."), title=frappe._("Lost opportunity"))
+		if doc.meta.has_field("custom_lost_remarks") and not (doc.get("custom_lost_remarks") or "").strip():
+			frappe.throw(frappe._("Write the Lost Remarks."), title=frappe._("Lost opportunity"))
+
+
 def apply_stage_rules(doc, method=None):
 	"""Set probability and status from the stage when the stage is new or has changed.
 
 	Stages that are not part of the pipeline (older values kept on historical
 	records) keep their probability and status.
 	"""
+	check_stage_move(doc)
 	rule = stage_rules().get(doc.get("sales_stage"))
 	if rule and (doc.is_new() or doc.has_value_changed("sales_stage")):
 		probability, category = rule

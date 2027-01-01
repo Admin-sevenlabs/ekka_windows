@@ -3,7 +3,8 @@ frappe.provide("ekka_windows");
 
 (function () {
 	const API = "ekka_windows.ekka_windows_core.accounts.";
-	const GST_PERCENT = 18;
+	// "Yes" is the earlier way of writing 18%
+	const GST_RATES = { "18%": 18, "9%": 9, yes: 18 };
 	const esc = function (value) {
 		return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
 	};
@@ -131,13 +132,17 @@ frappe.provide("ekka_windows");
 
 	// ------------------------------------------------------------ opportunity amounts
 
-	const calculate = function (frm) {
+	const gst_rate = function (value) {
+		return GST_RATES[String(value || "").trim().toLowerCase()] || 0;
+	};
+	// keep_gst: the GST amount on the form stays (it was typed over, or only freight or advance changed)
+	const calculate = function (frm, keep_gst) {
 		const n = function (fieldname) { return flt(frm.doc[fieldname]); };
 		if (!frm.fields_dict.custom_basic_amount) return;
 		if (n("custom_basic_amount")) {
 			const sub_total = n("custom_basic_amount") - n("custom_discount_amount");
-			const with_gst = String(frm.doc.custom_gst_applied || "").trim().toLowerCase() === "yes";
-			const gst = with_gst ? flt(sub_total * GST_PERCENT / 100, 2) : 0;
+			const rate = gst_rate(frm.doc.custom_gst_applied);
+			const gst = !rate ? 0 : keep_gst === true ? flt(frm.doc.custom_gst_amount, 2) : flt(sub_total * rate / 100, 2);
 			const total = sub_total + gst + n("custom_freight_amount");
 			frm.set_value({
 				custom_sub_total_amount: sub_total,
@@ -150,8 +155,11 @@ frappe.provide("ekka_windows");
 		}
 	};
 	const amount_events = {};
-	["custom_basic_amount", "custom_discount_amount", "custom_gst_applied", "custom_freight_amount", "custom_advance_received"].forEach(function (fieldname) {
-		amount_events[fieldname] = calculate;
+	["custom_basic_amount", "custom_discount_amount", "custom_gst_applied"].forEach(function (fieldname) {
+		amount_events[fieldname] = function (frm) { calculate(frm, false); };
+	});
+	["custom_freight_amount", "custom_advance_received", "custom_gst_amount"].forEach(function (fieldname) {
+		amount_events[fieldname] = function (frm) { calculate(frm, true); };
 	});
 	amount_events.opportunity_amount = function (frm) {
 		// typed directly, without a break-up: only the remaining amount follows

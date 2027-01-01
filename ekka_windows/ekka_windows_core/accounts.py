@@ -4,8 +4,34 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-# GST charged on the sub total when "GST Applied" is yes
-GST_PERCENT = 18.0
+# GST charged on the sub total, by what "GST Applied" says ("Yes" is the earlier way of writing 18%)
+GST_RATES = {"18%": 18.0, "9%": 9.0, "yes": 18.0}
+GST_OPTIONS = "\nNA\n9%\n18%"
+
+
+def gst_rate(value):
+	return GST_RATES.get(str(value or "").strip().lower(), 0.0)
+
+
+def setup_gst():
+	"""Run after an update: GST Applied offers NA, 9% and 18%, and the GST amount can be typed over."""
+	meta = frappe.get_meta("Opportunity")
+	if not meta.has_field("custom_gst_applied"):
+		return
+	applied = frappe.db.get_value("Custom Field", {"dt": "Opportunity", "fieldname": "custom_gst_applied"}, ["name", "fieldtype", "options"], as_dict=True)
+	if applied and applied.fieldtype == "Select" and applied.options != GST_OPTIONS:
+		# earlier answers are rewritten first, so every record still holds one of the choices
+		frappe.db.sql("update `tabOpportunity` set custom_gst_applied = '18%%' where lower(trim(custom_gst_applied)) = 'yes'")
+		frappe.db.sql("update `tabOpportunity` set custom_gst_applied = 'NA' where lower(trim(custom_gst_applied)) = 'no'")
+		left = frappe.db.sql(
+			"select count(*) from `tabOpportunity` where ifnull(custom_gst_applied, '') not in ('', 'NA', '9%%', '18%%')"
+		)[0][0]
+		if not left:
+			frappe.db.set_value("Custom Field", applied.name, {"options": GST_OPTIONS, "default": ""})
+	amount = frappe.db.get_value("Custom Field", {"dt": "Opportunity", "fieldname": "custom_gst_amount"}, ["name", "read_only"], as_dict=True)
+	if amount and amount.read_only:
+		frappe.db.set_value("Custom Field", amount.name, "read_only", 0)
+	frappe.clear_cache(doctype="Opportunity")
 
 OPPORTUNITY_FIELDS = [
 	"name", "title", "opportunity_amount", "sales_stage", "expected_closing", "custom_client_id",
@@ -23,8 +49,16 @@ def apply_amounts(doc):
 	basic = flt(doc.get("custom_basic_amount"))
 	if basic:
 		sub_total = basic - flt(doc.get("custom_discount_amount"))
-		with_gst = str(doc.get("custom_gst_applied") or "").strip().lower() == "yes"
-		gst = round(sub_total * GST_PERCENT / 100.0, 2) if with_gst else 0.0
+		rate = gst_rate(doc.get("custom_gst_applied"))
+		gst = round(sub_total * rate / 100.0, 2)
+		# the GST amount can be typed over: a value that came in changed, or with a new record, is kept
+		typed = flt(doc.get("custom_gst_amount"))
+		if rate and typed and (doc.is_new() or doc.has_value_changed("custom_gst_amount")):
+			gst = round(typed, 2)
+		elif rate and typed and not any(
+			doc.has_value_changed(f) for f in ("custom_basic_amount", "custom_discount_amount", "custom_gst_applied")
+		):
+			gst = round(typed, 2)
 		total = sub_total + gst + flt(doc.get("custom_freight_amount"))
 		doc.custom_sub_total_amount = sub_total
 		doc.custom_gst_amount = gst

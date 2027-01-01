@@ -15,6 +15,16 @@ frappe.provide("ekka_windows");
 		return (frappe.boot && frappe.boot.ekka_pipeline) || [];
 	};
 
+	// The stages that follow Order Confirmed are offered only once an opportunity has reached it
+	const GATE = "Order Confirmed";
+	ekka_windows.after_order = function (current) {
+		const stages = pipeline();
+		if (!stages.some(function (s) { return s.stage === GATE; })) return true;
+		const now = stages.filter(function (s) { return s.stage === current; })[0];
+		return current === GATE || !!(now && now.category === "Won");
+	};
+	ekka_windows.ORDER_STAGE = GATE;
+
 	// the reasons in the order the team is used to; any other reason follows
 	const REASON_ORDER = ["Price", "Lack of response", "Missed Follow Ups", "Future Interest", "Competitor Brands"];
 
@@ -33,6 +43,12 @@ frappe.provide("ekka_windows");
 			];
 			if (lost) {
 				fields.push({ fieldname: "reason", label: __("Reason For Loss"), fieldtype: "Select", options: [""].concat(reasons).join("\n"), reqd: 1, default: now.reason || "" });
+				// what was lost and to whom is always written down
+				fields.push({ fieldname: "remarks", label: __("Lost Remarks"), fieldtype: "Small Text", reqd: 1, default: now.remarks || "" });
+				fields.push({
+					fieldname: "lost_to", label: __("Competitor / Brand Chosen"), fieldtype: "Data", default: now.lost_to || "",
+					mandatory_depends_on: 'eval:doc.reason=="Competitor Brands"',
+				});
 			}
 			let saved = false;
 			const d = new frappe.ui.Dialog({
@@ -64,12 +80,19 @@ frappe.provide("ekka_windows");
 		if (!stage || stage === frm.doc.sales_stage) return;
 		if (!frm.perm || !frm.perm[0] || !frm.perm[0].write) return;
 		const target = pipeline().filter(function (s) { return s.stage === stage; })[0];
+		if (target && target.category === "Won" && !ekka_windows.after_order(frm.doc.sales_stage)) {
+			frappe.msgprint({ title: __("Order not confirmed yet"), message: __("Move the opportunity to {0} first.", [GATE.bold()]), indicator: "orange" });
+			stage_choice(frm);
+			return;
+		}
 		if (target && (target.category === "Won" || target.category === "Lost")) {
 			const lost = target.category === "Lost";
 			const now = {
 				amount: frm.doc.opportunity_amount,
 				closing_date: frm.doc.expected_closing,
 				reason: ((frm.doc.lost_reasons || [])[0] || {}).lost_reason,
+				remarks: frm.doc.custom_lost_remarks,
+				lost_to: frm.doc.custom_lost_to,
 			};
 			ekka_windows.verify_stage_details(target.category, now, function (v) {
 				const values = { sales_stage: stage, expected_closing: v.closing_date };
@@ -78,6 +101,8 @@ frappe.provide("ekka_windows");
 					frm.clear_table("lost_reasons");
 					frm.add_child("lost_reasons", { lost_reason: v.reason });
 					frm.refresh_field("lost_reasons");
+					values.custom_lost_remarks = v.remarks;
+					values.custom_lost_to = v.lost_to || "";
 				}
 				frm.set_value(values).then(function () { frm.save(); });
 			}, function () { stage_choice(frm); });
@@ -113,10 +138,11 @@ frappe.provide("ekka_windows");
 		const lost = stages.filter(function (s) { return s.category === "Lost"; });
 		const now = stages.filter(function (s) { return s.stage === current; })[0];
 		const started = frm.doc.custom_zoho_created_on || frm.doc.creation;
+		const reached = ekka_windows.after_order(current);
 
 		let steps = "";
 		// the won stages follow the open ones, so the bar reads in order up to the end
-		open.concat(won).forEach(function (s) {
+		(reached ? open.concat(won) : open).forEach(function (s) {
 			const active = s.stage === current;
 			steps +=
 				'<a href="#" class="ekka-stage-step ekka-stage-go' + (active ? " ekka-active" : "") + '" data-stage="' + esc(s.stage) + '"' +
@@ -135,7 +161,7 @@ frappe.provide("ekka_windows");
 			"</span><span>" + closed + '</span><span class="ekka-right"><b>CLOSING</b><br>' + esc(day(frm.doc.expected_closing)) +
 			'</span></div><div class="ekka-stage-row"><button class="btn btn-xs ekka-stage-left">&lsaquo;</button><div class="ekka-stage-steps">' +
 			steps + '</div><button class="btn btn-xs ekka-stage-right">&rsaquo;</button>' +
-			menu_html("Closed Won", won, current, "won") + menu_html("Closed Lost", lost, current, "lost") + "</div></div>"
+			(reached ? menu_html("Closed Won", won, current, "won") : "") + menu_html("Closed Lost", lost, current, "lost") + "</div></div>"
 		).prependTo($layout);
 
 		const $steps = $bar.find(".ekka-stage-steps");
@@ -199,7 +225,9 @@ frappe.provide("ekka_windows");
 		}
 		const current = frm.doc.sales_stage || "";
 		let html = stages.some(function (s) { return s.stage === current; }) ? "" : '<option value="' + esc(current) + '">' + esc(current) + "</option>";
+		const reached = !frm.is_new() && ekka_windows.after_order(current);
 		[["Open", __("Open")], ["Won", __("Closed Won")], ["Lost", __("Closed Lost")]].forEach(function (group) {
+			if (group[0] === "Won" && !reached) return;
 			html += '<optgroup label="' + esc(group[1]) + '">' + stages.filter(function (s) { return s.category === group[0]; }).map(function (s) {
 				return '<option value="' + esc(s.stage) + '">' + esc(s.stage) + "</option>";
 			}).join("") + "</optgroup>";
