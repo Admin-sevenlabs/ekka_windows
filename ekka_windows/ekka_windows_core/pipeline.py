@@ -273,6 +273,24 @@ def _later(stage, rules):
 	return rules.get(stage, (0, None))[1] == "Won" or stage.lower().startswith("dispatch closed")
 
 
+def _chain():
+	"""The stages up to Order Confirmed, in order. They are taken one step forward at a time."""
+	return [stage for stage, _p, category, _c in get_pipeline() if category == "Open" and not stage.lower().startswith("dispatch closed")]
+
+
+def _stage_before_lost(opportunity, chain):
+	"""Where a lost opportunity stood before it was lost, from its stage history."""
+	if not frappe.db.exists("DocType", "Opportunity Stage History"):
+		return None
+	for stage in frappe.get_all(
+		"Opportunity Stage History", filters={"opportunity": opportunity},
+		order_by="stage_time desc, creation desc", pluck="stage", limit_page_length=50,
+	):
+		if stage in chain:
+			return stage
+	return None
+
+
 def check_stage_move(doc):
 	"""A stage after Order Confirmed needs the order confirmed first; a lost stage needs its reason and remarks."""
 	if frappe.flags.in_import or frappe.flags.in_migrate or frappe.flags.in_install or frappe.flags.ekka_sync:
@@ -287,6 +305,18 @@ def check_stage_move(doc):
 		return
 	before = None if doc.is_new() else doc.get_doc_before_save()
 	earlier = before.get("sales_stage") if before else None
+	chain = _chain()
+	if not doc.is_new() and doc.get("sales_stage") in chain:
+		stood = earlier
+		if rules.get(earlier, (0, None))[1] == "Lost":
+			stood = _stage_before_lost(doc.name, chain)
+		if stood in chain and chain.index(doc.get("sales_stage")) > chain.index(stood) + 1:
+			frappe.throw(
+				frappe._("The next stage is {0}. A stage in between cannot be skipped.").format(
+					frappe.bold(chain[chain.index(stood) + 1])
+				),
+				title=frappe._("Stages go in order"),
+			)
 	if _later(doc.get("sales_stage"), rules) and ORDER_STAGE in rules:
 		if earlier != ORDER_STAGE and not _later(earlier, rules):
 			frappe.throw(

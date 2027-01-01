@@ -1044,3 +1044,6 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 /* Opportunity: its own Check In button shows on a phone; a wide screen has the button in the toolbar */
 .ekka-checkin-phone { display: none; }
 @media (max-width: 992px) { .ekka-checkin-phone { display: block; } }
+
+/* Stage bar: a stage that cannot be taken yet */
+.ekka-stage-step.ekka-stage-locked { opacity: .45; }

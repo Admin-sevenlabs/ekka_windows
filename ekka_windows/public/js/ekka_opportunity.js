@@ -28,6 +28,25 @@ frappe.provide("ekka_windows");
 	};
 	ekka_windows.ORDER_STAGE = GATE;
 
+	// Up to Order Confirmed the stages are taken in order: one step forward at a time, any step back.
+	// Returns the stage that has to come first, or "" when the move is in order.
+	ekka_windows.stage_before = function (current, target) {
+		const chain = pipeline().filter(function (s) { return s.category === "Open" && !later(s); }).map(function (s) { return s.stage; });
+		const from = chain.indexOf(current), to = chain.indexOf(target);
+		if (from === -1 || to === -1) return "";
+		return to > from + 1 ? chain[from + 1] : "";
+	};
+	ekka_windows.out_of_order = function (current, target) {
+		const first = ekka_windows.stage_before(current, target);
+		if (!first) return false;
+		frappe.msgprint({
+			title: __("Stages go in order"),
+			message: __("The next stage is {0}. A stage in between cannot be skipped.", [String(first).bold()]),
+			indicator: "orange",
+		});
+		return true;
+	};
+
 	// the reasons in the order the team is used to; any other reason follows
 	const REASON_ORDER = ["Price", "Lack of response", "Missed Follow Ups", "Future Interest", "Competitor Brands"];
 
@@ -83,6 +102,10 @@ frappe.provide("ekka_windows");
 		if (!stage || stage === frm.doc.sales_stage) return;
 		if (!frm.perm || !frm.perm[0] || !frm.perm[0].write) return;
 		const target = pipeline().filter(function (s) { return s.stage === stage; })[0];
+		if (ekka_windows.out_of_order(frm.doc.sales_stage, stage)) {
+			stage_choice(frm);
+			return;
+		}
 		if (later(target) && !ekka_windows.after_order(frm.doc.sales_stage)) {
 			frappe.msgprint({ title: __("Order not confirmed yet"), message: __("Move the opportunity to {0} first.", [GATE.bold()]), indicator: "orange" });
 			stage_choice(frm);
@@ -148,7 +171,8 @@ frappe.provide("ekka_windows");
 		(reached ? open.concat(won) : open.filter(function (s) { return !later(s); })).forEach(function (s) {
 			const active = s.stage === current;
 			steps +=
-				'<a href="#" class="ekka-stage-step ekka-stage-go' + (active ? " ekka-active" : "") + '" data-stage="' + esc(s.stage) + '"' +
+				'<a href="#" class="ekka-stage-step ekka-stage-go' + (active ? " ekka-active" : "") +
+				(ekka_windows.stage_before(current, s.stage) ? " ekka-stage-locked" : "") + '" data-stage="' + esc(s.stage) + '"' +
 				(active ? ' style="background:' + s.colour + ";color:" + text_on(s.colour) + '"' : "") + ">" + esc(s.stage) + "</a>";
 		});
 		let closed = "";
@@ -231,7 +255,9 @@ frappe.provide("ekka_windows");
 		const reached = !frm.is_new() && ekka_windows.after_order(current);
 		[["Open", __("Open")], ["Won", __("Closed Won")], ["Lost", __("Closed Lost")]].forEach(function (group) {
 			if (group[0] === "Won" && !reached) return;
-			html += '<optgroup label="' + esc(group[1]) + '">' + stages.filter(function (s) { return s.category === group[0] && (reached || !later(s)); }).map(function (s) {
+			html += '<optgroup label="' + esc(group[1]) + '">' + stages.filter(function (s) {
+				return s.category === group[0] && (reached || !later(s)) && (frm.is_new() || !ekka_windows.stage_before(current, s.stage));
+			}).map(function (s) {
 				return '<option value="' + esc(s.stage) + '">' + esc(s.stage) + "</option>";
 			}).join("") + "</optgroup>";
 		});
