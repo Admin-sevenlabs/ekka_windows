@@ -133,7 +133,7 @@ frappe.provide("ekka_windows");
 	// ------------------------------------------------------------ opportunity amounts
 
 	const gst_rate = function (value) {
-		return GST_RATES[String(value || "").trim().toLowerCase()] || 0;
+		return GST_RATES[String(value || "").trim().toLowerCase().replace(/%+$/, "%")] || 0;
 	};
 	// keep_gst: the GST amount on the form stays (it was typed over, or only freight or advance changed)
 	const calculate = function (frm, keep_gst) {

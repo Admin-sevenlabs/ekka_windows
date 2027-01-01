@@ -19,7 +19,9 @@ ekka_windows.render_board = function (page) {
 	const API = "ekka_windows.ekka_windows_core.board.";
 
 	// every stage is on the board from the start, so a card can be taken straight to a won or lost stage
-	const state = { category: "All", mine: false, rows: [], labels: {}, shown: {}, views: [], view: null, info: {}, choices: {} };
+	const state = { category: "All", mine: false, rows: [], labels: {}, shown: {}, views: [], view: null, info: {}, choices: {}, open: {} };
+	// on a phone the stages are a list: a stage opens on a tap and a card moves from its Move button
+	const phone = function () { return window.innerWidth <= 767; };
 
 	const $toolbar = $('<div class="ekka-board-toolbar"></div>').appendTo($main);
 	// the kanban views of the board: what the columns are, what is totalled and what a card shows
@@ -111,6 +113,7 @@ ekka_windows.render_board = function (page) {
 			esc(row.title || row.name) +
 			"</a>" +
 			lines.map(function (line) { return '<div class="ekka-card-line">' + line + "</div>"; }).join("") +
+			(phone() ? '<button type="button" class="btn btn-default btn-xs ekka-card-move">' + __("Move") + "</button>" : "") +
 			"</div>"
 		);
 	};
@@ -126,7 +129,8 @@ ekka_windows.render_board = function (page) {
 
 		let total_count = 0;
 		let total_amount = 0;
-		$board.empty();
+		const as_list = phone();
+		$board.empty().toggleClass("ekka-board-phone", as_list);
 
 		columns().forEach(function (col) {
 			const rows = groups[col.key] || [];
@@ -136,6 +140,7 @@ ekka_windows.render_board = function (page) {
 
 			const limit = state.shown[col.key] || ekka_windows.CARD_LIMIT;
 			const $col = $('<div class="ekka-board-col"></div>').attr("data-key", col.key).appendTo($board);
+			if (as_list) $col.toggleClass("ekka-closed", !state.open[col.key]);
 			$('<div class="ekka-board-col-head"></div>')
 				.css({ background: col.colour, color: ekka_windows.text_colour_for(col.colour) })
 				.html(
@@ -366,6 +371,36 @@ ekka_windows.render_board = function (page) {
 			});
 	};
 	ekka_windows.move_opportunity = move;
+
+	// phone: a stage opens and closes on a tap, and a card moves from a list of the stages
+	$board.on("click", ".ekka-board-col-head", function () {
+		if (!phone()) return;
+		const key = $(this).parent().attr("data-key") || "";
+		state.open[key] = !state.open[key];
+		render();
+	});
+	$board.on("click", ".ekka-card-move", function (e) {
+		e.preventDefault();
+		const name = $(this).closest(".ekka-board-card").attr("data-name");
+		const row = state.rows.find(function (x) { return x.name === name; });
+		if (!row) return;
+		const now = row[state.view.categorize] || "";
+		const choices = columns().filter(function (col) { return col.key !== now; }).map(function (col) {
+			return { label: col.label, value: col.key || "__none" };
+		});
+		const dialog = new frappe.ui.Dialog({
+			title: __("Move {0}", [row.title || row.name]),
+			fields: [{ fieldname: "to", label: __("Move to"), fieldtype: "Select", options: choices, reqd: 1 }],
+			primary_action_label: __("Move"),
+			primary_action: function (values) {
+				dialog.hide();
+				const key = values.to === "__none" ? "" : values.to;
+				state.open[key] = true;
+				move(name, key);
+			},
+		});
+		dialog.show();
+	});
 
 	// drag and drop
 	$board.on("dragstart", ".ekka-board-card", function (e) {

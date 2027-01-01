@@ -10,7 +10,8 @@ GST_OPTIONS = "\nNA\n9%\n18%"
 
 
 def gst_rate(value):
-	return GST_RATES.get(str(value or "").strip().lower(), 0.0)
+	key = str(value or "").strip().lower()
+	return GST_RATES.get(key if key == "yes" else key.rstrip("%") + "%", 0.0)
 
 
 def setup_gst():
@@ -19,14 +20,16 @@ def setup_gst():
 	if not meta.has_field("custom_gst_applied"):
 		return
 	applied = frappe.db.get_value("Custom Field", {"dt": "Opportunity", "fieldname": "custom_gst_applied"}, ["name", "fieldtype", "options"], as_dict=True)
-	if applied and applied.fieldtype == "Select" and applied.options != GST_OPTIONS:
+	if applied and applied.fieldtype == "Select":
 		# earlier answers are rewritten first, so every record still holds one of the choices
-		frappe.db.sql("update `tabOpportunity` set custom_gst_applied = '18%%' where lower(trim(custom_gst_applied)) = 'yes'")
-		frappe.db.sql("update `tabOpportunity` set custom_gst_applied = 'NA' where lower(trim(custom_gst_applied)) = 'no'")
+		for old, new in (("yes", "18%"), ("18%%", "18%"), ("9%%", "9%"), ("no", "NA")):
+			frappe.db.sql(
+				"update `tabOpportunity` set custom_gst_applied = %s where lower(trim(custom_gst_applied)) = %s", (new, old)
+			)
 		left = frappe.db.sql(
-			"select count(*) from `tabOpportunity` where ifnull(custom_gst_applied, '') not in ('', 'NA', '9%%', '18%%')"
+			"select count(*) from `tabOpportunity` where ifnull(custom_gst_applied, '') not in %s", (("", "NA", "9%", "18%"),)
 		)[0][0]
-		if not left:
+		if not left and applied.options != GST_OPTIONS:
 			frappe.db.set_value("Custom Field", applied.name, {"options": GST_OPTIONS, "default": ""})
 	amount = frappe.db.get_value("Custom Field", {"dt": "Opportunity", "fieldname": "custom_gst_amount"}, ["name", "read_only"], as_dict=True)
 	if amount and amount.read_only:

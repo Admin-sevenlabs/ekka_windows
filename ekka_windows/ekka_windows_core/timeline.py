@@ -216,3 +216,31 @@ def _activities(doctype, name, doc, rows, add):
 			limit_page_length=200,
 		):
 			add(call.creation, call.owner, "{0}: {1}".format(_("Call logged"), call.get("subject") or call.name))
+
+
+@frappe.whitelist()
+def last_activity(doctype, name):
+	"""When something was last done on the record: a note, a comment, a meeting, a call, a task or a mail."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	times = []
+
+	def take(source, filters, field="creation"):
+		if not frappe.db.exists("DocType", source) or not frappe.get_meta(source).has_field(field) and field != "creation":
+			return
+		found = frappe.get_all(source, filters=filters, fields=[field], order_by=field + " desc", limit_page_length=1)
+		if found and found[0].get(field):
+			times.append(get_datetime(found[0].get(field)))
+
+	on_record = {"reference_doctype": doctype, "reference_name": name}
+	take("Comment", dict(on_record, comment_type="Comment"))
+	take("Communication", on_record)
+	take("ToDo", {"reference_type": doctype, "reference_name": name})
+	take("Event Participants", {"reference_doctype": doctype, "reference_docname": name, "parenttype": "Event"})
+	if frappe.db.exists("DocType", "Sales Call") and frappe.get_meta("Sales Call").has_field("reference_name"):
+		take("Sales Call", on_record)
+	for note in doc.get("notes") or []:
+		if note.get("added_on"):
+			times.append(get_datetime(note.added_on))
+	return cstr(max(times)) if times else ""
+

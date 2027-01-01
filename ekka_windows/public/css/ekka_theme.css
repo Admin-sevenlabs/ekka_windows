@@ -979,3 +979,64 @@ body[data-route^="List/Opportunity/"] .list-row .level-left > .list-row-col:nth-
 	body.has-mobile-nav .ekka-notify-btn { bottom: 122px; }
 	body.has-mobile-nav .ekka-side-btn { bottom: 72px; }
 }
+
+/* Phone: the board is a list of stages; a stage opens on a tap */
+.ekka-board-phone { display: block; overflow-x: visible; min-height: 0; }
+.ekka-board-phone .ekka-board-col { max-height: none; margin-bottom: 8px; }
+.ekka-board-phone .ekka-board-col-head { cursor: pointer; border-radius: 8px; position: relative; padding-right: 34px; }
+.ekka-board-phone .ekka-board-col-head::after { content: "\25BE"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; }
+.ekka-board-phone .ekka-closed .ekka-board-col-head::after { content: "\25B8"; }
+.ekka-board-phone .ekka-board-col:not(.ekka-closed) .ekka-board-col-head { border-radius: 8px 8px 0 0; }
+.ekka-board-phone .ekka-closed .ekka-board-cards { display: none; }
+.ekka-board-phone .ekka-board-cards { overflow-y: visible; }
+.ekka-board-phone .ekka-board-card { cursor: default; position: relative; padding-right: 70px; }
+.ekka-card-move { position: absolute; right: 8px; top: 8px; }
+
+/* Record: owner and times on top */
+.ekka-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 15px 0; padding: 10px 12px; border: 1px solid var(--border-color, #e2e6e9); border-left: 4px solid #1b2a5c; border-radius: 8px; background: var(--card-bg, #fff); }
+.ekka-facts-owner span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.ekka-facts-owner b { font-size: 15px; color: #1b2a5c; }
+.ekka-facts-times { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--text-muted); margin-left: auto; }
+.ekka-facts-times b { color: var(--text-color); font-weight: 600; }
+@media (max-width: 767px) { .ekka-facts-times { margin-left: 0; width: 100%; flex-direction: column; gap: 2px; } }
+
+/* Lists: assigned to */
+.ekka-assign-filter { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; align-items: center; }
+.ekka-assign-filter .ekka-assign-user { width: 220px; max-width: 100%; }
+.ekka-assign-filter .ekka-assign-user .form-group { margin: 0; }
+.ekka-assign-filter .ekka-assign-old { width: auto; max-width: 100%; display: none; }
+@media (max-width: 767px) {
+	.ekka-assign-filter .ekka-assign-user, .ekka-assign-filter .ekka-assign-old { width: 100%; display: block; }
+}
+
+/* Phone: a note is as tall as its text */
+@media (max-width: 767px) {
+	.notes-section .comment-content { display: block; position: relative; padding: 8px 10px !important; margin: 0; }
+	.notes-section .comment-content > .head { width: 100%; max-width: 100%; padding: 0; margin: 0 !important; font-size: 12px; }
+	.notes-section .comment-content > .content { width: 100%; max-width: 100%; padding: 0 58px 0 0; }
+	.notes-section .comment-content > .content p { margin: 0 0 2px; }
+	.notes-section .comment-content > .col-xs-1 { position: absolute; right: 4px; top: 4px; width: auto; max-width: none; padding: 0; }
+	.notes-section .comment-content .btn-link { padding: 2px 4px; }
+}
+
+/* Home: today, this week, this month */
+.ekka-activity { margin: 0 0 22px; }
+.ekka-activity-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.ekka-activity-head .ekka-home-title { margin: 0; }
+.ekka-activity-range { color: var(--text-muted); font-size: 12px; }
+.ekka-activity-switch { margin-left: auto; display: flex; gap: 4px; }
+.ekka-activity-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ekka-activity-tile { border: 1px solid var(--border-color, #e2e6e9); border-radius: 10px; padding: 12px 14px; background: var(--card-bg, #fff); cursor: pointer; }
+.ekka-activity-tile:hover { border-color: #1b2a5c; }
+.ekka-activity-count { font-size: 24px; font-weight: 700; color: #1b2a5c; line-height: 1.1; }
+.ekka-activity-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.ekka-activity-sub { font-weight: 600; font-size: 13px; margin: 14px 0 6px; }
+.ekka-activity-list { max-height: 260px; overflow-y: auto; }
+.ekka-activity-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 7px 10px; border: 1px solid var(--border-color, #e2e6e9); border-bottom: 0; color: var(--text-color) !important; text-decoration: none !important; font-size: 13px; }
+.ekka-activity-row:last-child { border-bottom: 1px solid var(--border-color, #e2e6e9); }
+.ekka-activity-row span { color: var(--text-muted); font-size: 12px; }
+@media (max-width: 767px) {
+	.ekka-activity-tiles { grid-template-columns: 1fr 1fr; }
+	.ekka-activity-switch { margin-left: 0; width: 100%; }
+	.ekka-activity-switch .btn { flex: 1; }
+}
