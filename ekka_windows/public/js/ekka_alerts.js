@@ -362,6 +362,75 @@ frappe.provide("ekka_windows");
 		}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 	};
 
+	// Check in from the opportunity: on its open meeting, or on a meeting made at that moment when it has none
+	const check_in_record = function (frm, event) {
+		if (!navigator.geolocation) {
+			frappe.msgprint(__("This browser cannot give the location."));
+			return;
+		}
+		frappe.dom.freeze(__("Reading your location..."));
+		navigator.geolocation.getCurrentPosition(function (position) {
+			frappe.call({
+				method: "ekka_windows.ekka_windows_core.alerts.check_in_record",
+				type: "POST",
+				args: { doctype: frm.doctype, name: frm.doc.name, event: event || "", latitude: position.coords.latitude, longitude: position.coords.longitude },
+				always: function () { frappe.dom.unfreeze(); },
+				callback: function (r) {
+					if (!r.message) return;
+					frappe.show_alert({ message: __("Checked in") + (r.message.place ? ": " + esc(r.message.place) : ""), indicator: "green" }, 8);
+					frm.reload_doc();
+				},
+			});
+		}, function (error) {
+			frappe.dom.unfreeze();
+			frappe.msgprint({ title: __("Check-in not saved"), message: WHY[error.code] || esc(error.message), indicator: "orange" });
+		}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+	};
+	const start_check_in = function (frm) {
+		frappe.call({
+			method: "ekka_windows.ekka_windows_core.alerts.meetings_to_check_in",
+			args: { doctype: frm.doctype, name: frm.doc.name },
+			callback: function (r) {
+				const rows = r.message || [];
+				if (rows.length < 2) {
+					check_in_record(frm, rows.length ? rows[0].name : "");
+					return;
+				}
+				const dialog = new frappe.ui.Dialog({
+					title: __("Check in to which meeting?"),
+					fields: [{
+						fieldname: "event", label: __("Meeting"), fieldtype: "Select", reqd: 1, default: rows[0].name,
+						options: rows.map(function (row) {
+							return { value: row.name, label: (row.subject || row.name) + (row.starts_on ? " · " + frappe.datetime.str_to_user(row.starts_on) : "") };
+						}),
+					}],
+					primary_action_label: __("Check In"),
+					primary_action: function (values) {
+						dialog.hide();
+						check_in_record(frm, values.event);
+					},
+				});
+				dialog.show();
+			},
+		});
+	};
+	frappe.ui.form.on("Opportunity", {
+		refresh: function (frm) {
+			const $layout = $(frm.layout.wrapper);
+			$layout.children(".ekka-checkin-bar").remove();
+			if (frm.is_new()) return;
+			frm.add_custom_button(__("Check In"), function () { start_check_in(frm); });
+			// on a phone the button above sits inside the menu, so the record shows its own
+			setTimeout(function () {
+				$layout.children(".ekka-checkin-bar").remove();
+				const $bar = $('<div class="ekka-checkin-bar ekka-checkin-phone"><button type="button" class="btn btn-primary ekka-checkin-btn"></button></div>');
+				const $stage = $layout.children(".ekka-stage-bar");
+				if ($stage.length) $bar.insertAfter($stage.last()); else $bar.prependTo($layout);
+				$bar.find("button").text(__("Check In")).on("click", function () { start_check_in(frm); });
+			}, 120);
+		},
+	});
+
 	frappe.ui.form.on("Event", {
 		refresh: function (frm) {
 			$(frm.layout.wrapper).children(".ekka-checkin-bar").remove();

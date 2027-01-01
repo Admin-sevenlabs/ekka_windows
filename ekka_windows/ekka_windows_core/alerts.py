@@ -249,6 +249,71 @@ def check_in(event, latitude, longitude):
 	return {"time": str(values["custom_check_in_time"]), "by": by, "place": place}
 
 
+CHECK_IN_FROM = ("Opportunity",)
+
+
+def _meetings_to_check_in(doctype, name):
+	"""The open meetings of a record that nobody has checked in to yet, the nearest in time first."""
+	linked = frappe.get_all(
+		"Event Participants",
+		filters={"reference_doctype": doctype, "reference_docname": name, "parenttype": "Event"},
+		pluck="parent", limit_page_length=200,
+	)
+	if not linked:
+		return []
+	rows = frappe.get_all(
+		"Event",
+		filters={"name": ["in", linked], "status": "Open", "custom_check_in_time": ["is", "not set"]},
+		fields=["name", "subject", "starts_on"], limit_page_length=50,
+	)
+	now = now_datetime()
+	rows.sort(key=lambda row: abs((get_datetime(row.starts_on) - now).total_seconds()) if row.starts_on else 10 ** 12)
+	return rows
+
+
+@frappe.whitelist()
+def meetings_to_check_in(doctype, name):
+	if doctype not in CHECK_IN_FROM:
+		frappe.throw(_("Check-in is not set up for {0}.").format(_(doctype)))
+	frappe.get_doc(doctype, name).check_permission("read")
+	return [{"name": row.name, "subject": row.subject, "starts_on": str(row.starts_on or "")} for row in _meetings_to_check_in(doctype, name)]
+
+
+@frappe.whitelist(methods=["POST"])
+def check_in_record(doctype, name, latitude, longitude, event=None):
+	"""Check in from the record itself: on its open meeting, or on a meeting made now when it has none."""
+	if doctype not in CHECK_IN_FROM:
+		frappe.throw(_("Check-in is not set up for {0}.").format(_(doctype)))
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	latitude, longitude = flt(latitude, 6), flt(longitude, 6)
+	if not (-90 <= latitude <= 90 and -180 <= longitude <= 180) or not (latitude or longitude):
+		frappe.throw(_("The location could not be read."))
+	waiting = _meetings_to_check_in(doctype, name)
+	if event:
+		if event not in [row.name for row in waiting]:
+			frappe.throw(_("This meeting is not open for a check-in."))
+	elif waiting:
+		event = waiting[0].name
+	else:
+		start = now_datetime().replace(microsecond=0)
+		meeting = frappe.new_doc("Event")
+		meeting.update({
+			"subject": doc.get("title") or doc.get("customer_name") or name,
+			"event_category": "Meeting",
+			"event_type": "Public",
+			"starts_on": start,
+			"ends_on": add_to_date(start, minutes=30),
+			"status": "Open",
+		})
+		meeting.append("event_participants", {"reference_doctype": doctype, "reference_docname": name})
+		meeting.insert()
+		event = meeting.name
+	result = check_in(event, latitude, longitude)
+	result["event"] = event
+	return result
+
+
 def _place_name(latitude, longitude):
 	"""The address at a point, from the open map service. Only the two numbers are sent."""
 	import requests
