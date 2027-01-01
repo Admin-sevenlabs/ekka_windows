@@ -394,9 +394,7 @@ ekka_windows.render_board = function (page) {
 			primary_action_label: __("Move"),
 			primary_action: function (values) {
 				dialog.hide();
-				const key = values.to === "__none" ? "" : values.to;
-				state.open[key] = true;
-				move(name, key);
+				move(name, values.to === "__none" ? "" : values.to);
 			},
 		});
 		dialog.show();

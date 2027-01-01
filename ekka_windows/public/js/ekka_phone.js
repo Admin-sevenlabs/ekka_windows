@@ -95,6 +95,10 @@ frappe.provide("ekka_windows");
 	// ------------------------------------------------------------ records: owner and times on top
 
 	const OWNER = { Lead: "lead_owner", Opportunity: "opportunity_owner" };
+	const person = function (user) {
+		const info = (frappe.boot.user_info || {})[user] || {};
+		return info.fullname || user;
+	};
 	const when = function (value) {
 		return value ? frappe.datetime.str_to_user(String(value).split(".")[0]) : "";
 	};
@@ -106,12 +110,12 @@ frappe.provide("ekka_windows");
 		const owner = frm.doc[OWNER[frm.doctype]] || "";
 		const owner_label = (frm.fields_dict[OWNER[frm.doctype]] || { df: {} }).df.label || __("Owner");
 		const assigned = ((frm.get_docinfo && frm.get_docinfo() || {}).assignments || []).map(function (a) {
-			return frappe.user.full_name(a.owner) || a.owner;
+			return person(a.owner);
 		});
 		const $facts = $(
 			'<div class="ekka-facts">' +
 				'<div class="ekka-facts-owner"><span>' + esc(__(owner_label)) + "</span><b>" +
-				esc(owner ? (frappe.user.full_name(owner) || owner) : __("Not set")) + "</b></div>" +
+				esc(owner ? person(owner) : __("Not set")) + "</b></div>" +
 				(assigned.length ? '<div class="ekka-facts-owner"><span>' + __("Assigned To") + "</span><b>" + esc(assigned.join(", ")) + "</b></div>" : "") +
 				'<div class="ekka-facts-times">' +
 				"<span>" + __("Created") + " <b>" + esc(when(frm.doc.custom_zoho_created_on || frm.doc.creation)) + "</b></span>" +
@@ -216,8 +220,21 @@ frappe.provide("ekka_windows");
 			$box.on("click", ".ekka-activity-tile", function () {
 				const t = $(this).data("ekka-tile");
 				if (!t) return;
-				frappe.route_options = t.filters;
+				const rows = Object.keys(t.filters || {}).map(function (key) {
+					const value = t.filters[key];
+					return Array.isArray(value) ? [t.doctype, key, value[0], value[1]] : [t.doctype, key, "=", value];
+				});
 				frappe.set_route("List", t.doctype, "List");
+				let tries = 0;
+				const apply = function () {
+					const list = window.cur_list, route = frappe.get_route() || [];
+					if (!list || list.doctype !== t.doctype || route[1] !== t.doctype || !list.filter_area || !list.$result) {
+						if (++tries < 12) setTimeout(apply, 400);
+						return;
+					}
+					Promise.resolve(list.filter_area.clear(false)).then(function () { return list.filter_area.add(rows); });
+				};
+				setTimeout(apply, 600);
 			});
 		}
 		const period = localStorage.getItem("ekka_activity_period") || "week";
