@@ -244,3 +244,22 @@ def last_activity(doctype, name):
 			times.append(get_datetime(note.added_on))
 	return cstr(max(times)) if times else ""
 
+
+OWNER_FIELDS = {"Lead": "lead_owner", "Opportunity": "opportunity_owner"}
+
+
+@frappe.whitelist()
+def record_facts(doctype, name):
+	"""For the strip on top of a record: the last activity, and the names of the owner and of the people it is assigned to."""
+	at = last_activity(doctype, name)
+	users = set()
+	owner = frappe.db.get_value(doctype, name, OWNER_FIELDS[doctype]) if doctype in OWNER_FIELDS else None
+	if owner:
+		users.add(owner)
+	users.update(frappe.get_all(
+		"ToDo",
+		filters={"reference_type": doctype, "reference_name": name, "status": "Open", "allocated_to": ["is", "set"]},
+		pluck="allocated_to", limit_page_length=50,
+	))
+	return {"at": at, "names": {user: frappe.utils.get_fullname(user) for user in users}}
+

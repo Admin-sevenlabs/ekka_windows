@@ -110,13 +110,13 @@ frappe.provide("ekka_windows");
 		const owner = frm.doc[OWNER[frm.doctype]] || "";
 		const owner_label = (frm.fields_dict[OWNER[frm.doctype]] || { df: {} }).df.label || __("Owner");
 		const assigned = ((frm.get_docinfo && frm.get_docinfo() || {}).assignments || []).map(function (a) {
-			return person(a.owner);
+			return a.owner;
 		});
 		const $facts = $(
 			'<div class="ekka-facts">' +
-				'<div class="ekka-facts-owner"><span>' + esc(__(owner_label)) + "</span><b>" +
+				'<div class="ekka-facts-owner"><span>' + esc(__(owner_label)) + '</span><b class="ekka-facts-who">' +
 				esc(owner ? person(owner) : __("Not set")) + "</b></div>" +
-				(assigned.length ? '<div class="ekka-facts-owner"><span>' + __("Assigned To") + "</span><b>" + esc(assigned.join(", ")) + "</b></div>" : "") +
+				(assigned.length ? '<div class="ekka-facts-owner"><span>' + __("Assigned To") + '</span><b class="ekka-facts-team">' + esc(assigned.map(person).join(", ")) + "</b></div>" : "") +
 				'<div class="ekka-facts-times">' +
 				"<span>" + __("Created") + " <b>" + esc(when(frm.doc.custom_zoho_created_on || frm.doc.creation)) + "</b></span>" +
 				"<span>" + __("Last Modified") + " <b>" + esc(when(frm.doc.modified)) + "</b></span>" +
@@ -127,11 +127,16 @@ frappe.provide("ekka_windows");
 		if ($bar.length) $facts.insertAfter($bar.last()); else $facts.prependTo($layout);
 		const name = frm.doc.name;
 		frappe.call({
-			method: "ekka_windows.ekka_windows_core.timeline.last_activity",
+			method: "ekka_windows.ekka_windows_core.timeline.record_facts",
 			args: { doctype: frm.doctype, name: name },
 			callback: function (r) {
-				if (!r.message || frm.doc.name !== name) return;
-				$facts.find(".ekka-facts-activity").show().find("b").text(when(r.message));
+				const found = r.message;
+				if (!found || frm.doc.name !== name) return;
+				const names = found.names || {};
+				const named = function (user) { return names[user] || person(user); };
+				if (owner) $facts.find(".ekka-facts-who").text(named(owner));
+				if (assigned.length) $facts.find(".ekka-facts-team").text(assigned.map(named).join(", "));
+				if (found.at) $facts.find(".ekka-facts-activity").show().find("b").text(when(found.at));
 			},
 		});
 	};
@@ -222,7 +227,8 @@ frappe.provide("ekka_windows");
 				if (!t) return;
 				const rows = Object.keys(t.filters || {}).map(function (key) {
 					const value = t.filters[key];
-					return Array.isArray(value) ? [t.doctype, key, value[0], value[1]] : [t.doctype, key, "=", value];
+					// the list writes this condition with a capital letter
+					return Array.isArray(value) ? [t.doctype, key, value[0] === "between" ? "Between" : value[0], value[1]] : [t.doctype, key, "=", value];
 				});
 				frappe.set_route("List", t.doctype, "List");
 				let tries = 0;
